@@ -24,8 +24,41 @@ scripts/fetch-contracts.sh contracts-v1.1.0   # essayer une autre version avant 
 - Ce dépôt **fournit** `acquirer.yaml` et **consomme** `switch.yaml` (appels A→B).
 - Changer un contrat = Pull Request sur `cartati-socle` + nouveau tag, puis mise à jour de `contracts.version`.
 
+## Environnement local (`infra/docker-compose.local.yml`)
+Lance uniquement les dépendances propres à l'équipe ; **suppose le socle démarré**
+(`cd ../cartati-socle/infra && docker compose up -d` : Eureka 8761, Kafka 9092, Redis 6379, Jaeger 4318).
+```bash
+cp .env.example .env                      # remplir DB_PASSWORD et SPRING_DATA_REDIS_PASSWORD
+cd infra && docker compose -f docker-compose.local.yml --env-file ../.env up -d --wait
+cd .. && set -a && . ./.env && set +a && mvn -pl <service> spring-boot:run
+```
+| Conteneur | Port hôte | Rôle |
+|---|---|---|
+| `postgres-acquirer` | 127.0.0.1:15433 | Base de acquirer-service (`cartati_acquirer`) |
+| `switch-service-stub` | 127.0.0.1:8083 | Stub WireMock du switch (équipe B), même port que le vrai service |
+
+Le client sortant lit l'URL du switch dans `SWITCH_URL` : `http://localhost:8083` pointe sur le stub ; dans
+l'environnement commun, le vrai switch-service est trouvé par Eureka.
+Le stub (`infra/wiremock/switch-service/mappings/`) suit `switch.yaml` du tag épinglé : `POST /authorizations`,
+`/authorizations/{id}/otp`, `/authorizations/{id}/cancel`, `GET /transactions/{id}`. Cartes de test :
+
+| 4 derniers chiffres du PAN | Réponse du stub |
+|---|---|
+| `0002` | `REFUSEE` / `SOLDE_INSUFFISANT` |
+| `0003` | `REFUSEE` / `CARTE_BLOQUEE` |
+| `0004` | `EN_ATTENTE` / `OTP_REQUIRED` (3 essais) ; OTP `123456` → `AUTORISEE`, autre → `REFUSEE` / `OTP_INVALIDE` |
+| `0005` | **réponse tardive** (12 s) : `AUTORISEE` arrive après le budget de timeout (A→B 10 s) ; le client doit couper à temps, rester `EN_ATTENTE` et ne jamais utiliser cette réponse |
+| `0006` | `REFUSEE` / `PLAFOND_DEPASSE` |
+| autre | `AUTORISEE`, code `A1B2C3` |
+
+
+**Image Docker du service** (environnement commun, `cartati-socle/infra`) : `<service>/Dockerfile`, contexte =
+racine de ce dépôt + contexte nommé `socle` pour compiler `cartati-commons` sans le copier ici
+(modèle dans `cartati-socle/infra/README.md`). Activée par `COMPOSE_PROFILES=equipe-a` côté socle.
+
 ## Lancement en local
-1. Démarrer le socle : voir `cartati-socle/README.md` (`mvn install` publie aussi `cartati-commons` en local).
+1. Démarrer le socle : `cd ../cartati-socle && mvn -q install` (publie `cartati-commons` en local), puis
+   `cd infra && docker compose up -d`. Démarrer l'environnement local de l'équipe (ci-dessus).
 2. `cp .env.example .env` et remplir les valeurs.
 3. `mvn -q verify` puis `mvn -pl <service> spring-boot:run` : le service s'enregistre dans l'Eureka du socle
    et devient accessible via la gateway (http://localhost:8080).

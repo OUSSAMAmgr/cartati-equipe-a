@@ -1,0 +1,21 @@
+{
+  "name": "refus-solde-insuffisant",
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "url": "/api/switch/authorizations",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$.card[?(@.pan =~ /.*0002$/)]"
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "X-Transaction-Id": "{{jsonPath request.body '$.transactionId'}}"
+    },
+    "body": "{\n  \"transactionId\": \"{{jsonPath request.body '$.transactionId'}}\",\n  \"status\": \"REFUSEE\",\n  \"amount\": {{jsonPath request.body '$.amount'}},\n  \"maskedPan\": \"{{substring (jsonPath request.body '$.card.pan') 0 6}}******{{substring (jsonPath request.body '$.card.pan') 12 16}}\",\n  \"respondedAt\": \"{{now}}\",\n  \"refusalCode\": \"SOLDE_INSUFFISANT\",\n  \"issuerId\": \"BANK_C\"\n}"
+  }
+}

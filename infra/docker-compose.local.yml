@@ -1,0 +1,43 @@
+# Dépendances locales de l'équipe A (développement sur le poste).
+# Suppose le socle démarré : cd ../cartati-socle/infra && docker compose up -d
+# (Eureka localhost:8761, Kafka localhost:9092, Redis localhost:6379, Jaeger localhost:4318).
+#   cd infra && docker compose -f docker-compose.local.yml --env-file ../.env up -d
+# Puis lancer le(s) service(s) de l'équipe sur l'hôte : mvn -pl <service> spring-boot:run
+name: cartati-equipe-a
+
+services:
+  postgres-acquirer:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: cartati_acquirer
+      POSTGRES_USER: ${DB_USERNAME:-cartati}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD doit être défini dans .env}
+    ports:
+      - "127.0.0.1:${ACQUIRER_DB_PORT:-15433}:5432"
+    volumes:
+      - postgres-acquirer:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Stub WireMock de switch-service (équipe B), conforme au contrat épinglé (contracts.version).
+  # Scénarios choisis par les 4 derniers chiffres du PAN : voir README.
+  switch-service-stub:
+    image: wiremock/wiremock:3.9.2
+    command: ["--global-response-templating", "--disable-banner"]
+    ports:
+      - "127.0.0.1:${SWITCH_STUB_PORT:-8083}:8080"
+    volumes:
+      - ./wiremock/switch-service:/home/wiremock:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:8080/__admin/health > /dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  postgres-acquirer:
