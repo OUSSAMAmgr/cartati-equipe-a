@@ -13,6 +13,17 @@ Ports : acquirer-service 8082
   Ce dépôt ne contient **aucune copie** du socle.
 - Le frontend est dans le dépôt commun **cartati-frontend** (réalisé en fin de projet par les 3 équipes).
 
+## Contrats d'API (épinglés)
+Les contrats vivent uniquement dans `cartati-socle/contracts/` ; ce dépôt n'en garde **aucune copie**.
+La version utilisée est épinglée dans `contracts.version` (actuellement `contracts-v1.0.0`).
+```bash
+scripts/fetch-contracts.sh            # copie les specs du tag épinglé dans target/contracts/ (non versionné)
+scripts/fetch-contracts.sh contracts-v1.1.0   # essayer une autre version avant de changer l'épinglage
+```
+- Source : `../cartati-socle` (ou `CARTATI_SOCLE_DIR`) ; en CI, `CARTATI_SOCLE_GIT` (URL du dépôt).
+- Ce dépôt **fournit** `acquirer.yaml` et **consomme** `switch.yaml` (appels A→B).
+- Changer un contrat = Pull Request sur `cartati-socle` + nouveau tag, puis mise à jour de `contracts.version`.
+
 ## Lancement en local
 1. Démarrer le socle : voir `cartati-socle/README.md` (`mvn install` publie aussi `cartati-commons` en local).
 2. `cp .env.example .env` et remplir les valeurs.
