@@ -1,0 +1,22 @@
+{
+  "name": "otp-123456-autorisee",
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "urlPathPattern": "/api/switch/authorizations/[0-9a-f-]{36}/otp",
+    "bodyPatterns": [
+      {
+        "equalToJson": {
+          "otp": "123456"
+        }
+      }
+    ]
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": "{\n  \"transactionId\": \"{{request.pathSegments.[3]}}\",\n  \"status\": \"AUTORISEE\",\n  \"authorizationCode\": \"OTP0K1\",\n  \"issuerId\": \"BANK_C\",\n  \"amount\": 1250,\n  \"maskedPan\": \"411111******0004\",\n  \"respondedAt\": \"{{now}}\"\n}"
+  }
+}
