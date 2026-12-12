@@ -22,6 +22,12 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+  kafka:
+    # Local : socle démarré (localhost:9092) ; Compose : SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:19092.
+    # acks=all, idempotence, DLT et outbox : cartati-commons (CartatiKafkaAutoConfiguration)
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: ${spring.application.name}
 
 eureka:
   client:
