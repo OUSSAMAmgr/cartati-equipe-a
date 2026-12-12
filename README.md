@@ -15,7 +15,7 @@ Ports : acquirer-service 8082
 
 ## Contrats d'API (épinglés)
 Les contrats vivent uniquement dans `cartati-socle/contracts/` ; ce dépôt n'en garde **aucune copie**.
-La version utilisée est épinglée dans `contracts.version` (actuellement `contracts-v1.0.0`).
+La version utilisée est épinglée dans `contracts.version` (actuellement `contracts-v1.1.0`).
 ```bash
 scripts/fetch-contracts.sh            # copie les specs du tag épinglé dans target/contracts/ (non versionné)
 scripts/fetch-contracts.sh contracts-v1.1.0   # essayer une autre version avant de changer l'épinglage
@@ -62,6 +62,34 @@ racine de ce dépôt + contexte nommé `socle` pour compiler `cartati-commons` s
 2. `cp .env.example .env` et remplir les valeurs.
 3. `mvn -q verify` puis `mvn -pl <service> spring-boot:run` : le service s'enregistre dans l'Eureka du socle
    et devient accessible via la gateway (http://localhost:8080).
+
+## acquirer-service
+- Port 8082, Swagger UI : http://localhost:8082/swagger-ui.html (bouton « Authorize » : coller un accessToken).
+- Package `com.cartati.acquirer`. Base PostgreSQL `cartati_acquirer`, schéma par migrations Flyway
+  (`acquirer-service/src/main/resources/db/migration`, `ddl-auto: validate`).
+- Tests : `mvn -q verify` démarre un PostgreSQL **Testcontainers** (Docker requis) partagé par toute la suite
+  (`PostgresIntegrationTest`) ; requêtes authentifiées par `jwt()` de spring-security-test.
+- Image : `docker build -f acquirer-service/Dockerfile --build-context socle=../cartati-socle -t cartati/acquirer-service .`
+
+### Commerçants
+- `POST /api/acquirer/merchants` (ADMIN) : `{userId (UUID de user-service), name, country, categoryCode}` →
+  201 avec `merchantId` (`M-` + 10 caractères tirés au hasard). Un utilisateur n'a qu'un commerçant
+  (contrainte unique, 409 `COMMERCANT_EXISTANT`, y compris pour deux créations simultanées).
+- `GET /api/acquirer/merchants/me` (MERCHANT) : le commerçant dont `userId` = claim `sub` du JWT, sinon 404
+  `COMMERCANT_INCONNU`.
+- Le rôle MERCHANT de l'utilisateur n'est pas vérifié à la création (pas d'appel à user-service) : il l'est
+  à chaque usage, puisque toutes les routes commerçant exigent un JWT de rôle MERCHANT dont le `sub` est le
+  `userId` du commerçant.
+
+### JWT sans le socle complet
+Le service valide les JWT de user-service (cartati-commons) en lisant son JWKS
+(`CARTATI_SECURITY_JWT_JWKSETURI`, défaut `http://localhost:8080/.well-known/jwks.json` via la gateway).
+La stack locale de l'équipe ne contient pas user-service :
+- soit démarrer le socle (`cd ../cartati-socle/infra && docker compose up -d`) et se connecter par
+  `POST http://localhost:8080/api/auth/login` ;
+- soit fixer la clé publique (`CARTATI_SECURITY_JWT_PUBLICKEY`, X.509 PEM ou base64 sur une ligne) qui
+  correspond à une clé privée de test, et signer soi-même ses jetons (claims `iss=cartati-user-service`,
+  `aud=cartati`, `roles=[...]`).
 
 ## Conventions
 - Structure de chaque service identique à `user-service` du socle :
