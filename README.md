@@ -23,6 +23,28 @@ scripts/fetch-contracts.sh contracts-v1.1.0   # essayer une autre version avant 
 - Source : `../cartati-socle` (ou `CARTATI_SOCLE_DIR`) ; en CI, `CARTATI_SOCLE_GIT` (URL du dépôt).
 - Ce dépôt **fournit** `acquirer.yaml` et **consomme** `switch.yaml` (appels A→B).
 - Changer un contrat = Pull Request sur `cartati-socle` + nouveau tag, puis mise à jour de `contracts.version`.
+- `mvn verify` (lancé à la racine) récupère lui-même les specs du tag épinglé (profil Maven `fetch-contracts`,
+  `-Dcontracts.fetch.skip=true` pour s'en passer).
+
+### Tests de contrat (`acquirer-service/src/test/java/.../contract/`)
+- `AcquirerContractTest` : chaque requête et réponse de l'API (201, 202, 409, 422, 404, ProblemDetail) est validée
+  contre `acquirer.yaml` (swagger-request-validator) ; après chaque test, toutes les requêtes reçues par le switch
+  simulé sont validées contre `switch.yaml`.
+- `SwitchStubContractTest` : chaque stub de `infra/wiremock/switch-service` est servi et sa réponse validée contre
+  `switch.yaml` (un stub qui dérive du vrai switch fait échouer la CI).
+- Un écart (champ renommé, type changé, statut HTTP non documenté, valeur hors enum) fait échouer le build :
+  le code ne peut pas s'éloigner du contrat sans que le contrat change d'abord (PR sur cartati-socle + tag).
+
+## CI/CD (`.github/workflows/ci.yml`)
+| Job | Quand | Rôle |
+|---|---|---|
+| `build` | toujours | `mvn verify` : unitaires, Testcontainers, tests de contrat sur la spec épinglée |
+| `contracts-pin` | toujours | si `contracts.version` change : `openapi-diff` entre l'ancien et le nouveau tag sur `acquirer.yaml` et `switch.yaml`, bloquant sans version majeure (`check-compat.sh` du socle) |
+| `image` | push | `ghcr.io/<owner>/acquirer-service:<sha>` + `develop` ou `latest` (contexte `socle` = clone de cartati-socle) |
+| `deploy` | push `main` | `repository_dispatch` « deploy » vers cartati-socle (`equipe-a`, tag = SHA) ; le socle déploie en SSH avec retour arrière |
+
+Variable `SOCLE_REPOSITORY` (défaut `<owner>/cartati-socle`) ; secrets `SOCLE_READ_TOKEN`, `PACKAGES_TOKEN`
+(lecture de `cartati-commons` sur GitHub Packages), `SOCLE_DISPATCH_TOKEN` (sans lui, pas de déploiement).
 
 ## Environnement local (`infra/docker-compose.local.yml`)
 Lance uniquement les dépendances propres à l'équipe ; **suppose le socle démarré**

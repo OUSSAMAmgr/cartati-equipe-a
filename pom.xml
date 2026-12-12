@@ -34,6 +34,10 @@
         <testcontainers.version>1.21.4</testcontainers.version>
         <!-- Même version que l'image des stubs locaux (infra/docker-compose.local.yml) -->
         <wiremock.version>3.9.2</wiremock.version>
+        <!-- Tests de contrat : échanges validés contre les specs OpenAPI épinglées (target/contracts/) -->
+        <swagger-request-validator.version>2.44.1</swagger-request-validator.version>
+        <!-- true : ne pas relancer scripts/fetch-contracts.sh (contrats déjà dans target/contracts/) -->
+        <contracts.fetch.skip>false</contracts.fetch.skip>
     </properties>
 
     <dependencyManagement>
@@ -55,6 +59,55 @@
                 <artifactId>cartati-commons</artifactId>
                 <version>${cartati-commons.version}</version>
             </dependency>
+            <dependency>
+                <groupId>com.atlassian.oai</groupId>
+                <artifactId>swagger-request-validator-core</artifactId>
+                <version>${swagger-request-validator.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.atlassian.oai</groupId>
+                <artifactId>swagger-request-validator-mockmvc</artifactId>
+                <version>${swagger-request-validator.version}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
+
+    <profiles>
+        <!-- Contrats épinglés (contracts.version) copiés dans target/contracts/ avant les tests de contrat, à
+             chaque build lancé à la racine du dépôt. Inactif dans l'image Docker (pas de scripts/ copié) et dans
+             les modules (inherited=false). Source : ../cartati-socle, ou CARTATI_SOCLE_GIT en CI. -->
+        <profile>
+            <id>fetch-contracts</id>
+            <activation>
+                <file>
+                    <exists>${basedir}/scripts/fetch-contracts.sh</exists>
+                </file>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <inherited>false</inherited>
+                        <executions>
+                            <execution>
+                                <id>fetch-contracts</id>
+                                <phase>initialize</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>${contracts.fetch.skip}</skip>
+                                    <executable>bash</executable>
+                                    <arguments>
+                                        <argument>scripts/fetch-contracts.sh</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
