@@ -14,7 +14,9 @@ public record SwitchTransactionView(
         RefusalCode refusalCode,
         PendingReason pendingReason,
         String authorizationCode,
-        String issuerId
+        String issuerId,
+        Long capturedAmount,
+        Long refundedAmount
 ) {
 
     public SwitchDecision toDecision() {

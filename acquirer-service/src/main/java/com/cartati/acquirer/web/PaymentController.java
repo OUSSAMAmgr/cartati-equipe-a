@@ -14,9 +14,11 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.cartati.acquirer.dto.CaptureRequest;
 import com.cartati.acquirer.dto.OtpSubmission;
 import com.cartati.acquirer.dto.PaymentRequest;
 import com.cartati.acquirer.dto.PaymentResponse;
+import com.cartati.acquirer.service.PaymentOperations;
 import com.cartati.acquirer.service.PaymentService;
 import com.cartati.commons.web.TransactionContext;
 
@@ -34,9 +36,11 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class PaymentController {
 
     private final PaymentService paymentService;
+    private final PaymentOperations operations;
 
-    public PaymentController(PaymentService paymentService) {
+    public PaymentController(PaymentService paymentService, PaymentOperations operations) {
         this.paymentService = paymentService;
+        this.operations = operations;
     }
 
     @PostMapping
@@ -72,6 +76,26 @@ public class PaymentController {
         try (TransactionContext.Scope ignored = TransactionContext.open(transactionId)) {
             return TransactionIds.respond(200, paymentService.submitOtp(transactionId, submission.otp()), false,
                     transactionId);
+        }
+    }
+
+    @PostMapping("/{transactionId}/cancel")
+    @PreAuthorize("hasRole('MERCHANT')")
+    @Operation(summary = "Annuler un paiement autorisé non capturé (provision libérée ; idempotent)")
+    public ResponseEntity<PaymentResponse> cancel(@PathVariable UUID transactionId) {
+        try (TransactionContext.Scope ignored = TransactionContext.open(transactionId)) {
+            return TransactionIds.respond(200, operations.cancel(transactionId), false, transactionId);
+        }
+    }
+
+    @PostMapping("/{transactionId}/capture")
+    @PreAuthorize("hasRole('MERCHANT')")
+    @Operation(summary = "Capturer un paiement autorisé (totalité par défaut ; idempotent)")
+    public ResponseEntity<PaymentResponse> capture(@PathVariable UUID transactionId,
+                                                   @Valid @RequestBody(required = false) CaptureRequest request) {
+        try (TransactionContext.Scope ignored = TransactionContext.open(transactionId)) {
+            return TransactionIds.respond(200, operations.capture(transactionId,
+                    request == null ? null : request.amount()), false, transactionId);
         }
     }
 }

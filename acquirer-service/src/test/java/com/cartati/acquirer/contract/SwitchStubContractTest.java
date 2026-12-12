@@ -65,6 +65,7 @@ class SwitchStubContractTest {
         send(post("/api/switch/authorizations/" + otpTx + "/otp", otpTx, "{\"otp\":\"654321\"}"));
         UUID other = UUID.randomUUID();
         send(post("/api/switch/authorizations/" + other + "/cancel", other, null));
+        send(post("/api/switch/captures", other, "{\"transactionId\":\"" + other + "\",\"amount\":1250}"));
         send(HttpRequest.newBuilder(uri("/api/switch/transactions/" + other)).GET()
                 .header("Accept", "application/json").build());
         assertThat(late.get().statusCode()).isEqualTo(200);

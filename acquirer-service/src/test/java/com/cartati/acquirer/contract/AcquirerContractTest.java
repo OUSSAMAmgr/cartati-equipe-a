@@ -18,6 +18,7 @@ import com.cartati.acquirer.SwitchStubIntegrationTest;
 import com.cartati.acquirer.domain.Channel;
 import com.cartati.acquirer.dto.PaymentRequest;
 import com.cartati.acquirer.support.Contracts;
+import com.cartati.acquirer.support.SwitchViews;
 import com.cartati.acquirer.support.PaymentFixtures;
 import com.cartati.acquirer.support.TestJwt;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -139,6 +140,26 @@ class AcquirerContractTest extends SwitchStubIntegrationTest {
         pay(PaymentFixtures.request(unknownBin, merchant.getMerchantId(), 1250, "4111111111111111", Channel.POS))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(openApi().isValid(ACQUIRER));
+    }
+
+    @Test
+    void capture_and_cancellation_follow_the_contract() throws Exception {
+        UUID captured = authorizedPayment();
+        capture(captured, 5000L).andExpect(status().isUnprocessableEntity()).andExpect(openApi().isValid(ACQUIRER));
+        switchCaptures(SwitchViews.captured(captured, 1000, 0, "CAPTUREE"));
+        capture(captured, 1000L).andExpect(status().isOk()).andExpect(openApi().isValid(ACQUIRER));
+        capture(captured, 1000L).andExpect(status().isOk()).andExpect(openApi().isValid(ACQUIRER));
+        capture(captured, null).andExpect(status().isConflict()).andExpect(openApi().isValid(ACQUIRER));
+        cancel(captured).andExpect(status().isConflict()).andExpect(openApi().isValid(ACQUIRER));
+
+        UUID cancelled = authorizedPayment();
+        switchCancels(cancelled, SwitchViews.view(cancelled, "\"status\":\"ANNULEE\""));
+        cancel(cancelled).andExpect(status().isOk()).andExpect(openApi().isValid(ACQUIRER));
+        cancel(cancelled).andExpect(status().isOk()).andExpect(openApi().isValid(ACQUIRER));
+
+        UUID unavailable = authorizedPayment();
+        switchCancels(unavailable, problem(503, "BANQUE_INDISPONIBLE"));
+        cancel(unavailable).andExpect(status().isServiceUnavailable()).andExpect(openApi().isValid(ACQUIRER));
     }
 
     @Test

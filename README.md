@@ -15,7 +15,7 @@ Ports : acquirer-service 8082
 
 ## Contrats d'API (épinglés)
 Les contrats vivent uniquement dans `cartati-socle/contracts/` ; ce dépôt n'en garde **aucune copie**.
-La version utilisée est épinglée dans `contracts.version` (actuellement `contracts-v1.2.0`).
+La version utilisée est épinglée dans `contracts.version` (actuellement `contracts-v1.3.0`).
 ```bash
 scripts/fetch-contracts.sh            # copie les specs du tag épinglé dans target/contracts/ (non versionné)
 scripts/fetch-contracts.sh contracts-v1.1.0   # essayer une autre version avant de changer l'épinglage
@@ -136,6 +136,17 @@ racine de ce dépôt + contexte nommé `socle` pour compiler `cartati-commons` s
   `cartati.acquirer.switch-status-timeout` = 3 s). Seule une décision explicite qui s'y trouve (AUTORISEE,
   REFUSEE, ANNULEE) change le statut ; switch muet, injoignable, 404 ou encore EN_ATTENTE : le paiement reste
   **EN_ATTENTE, jamais AUTORISEE par défaut**. Autre commerçant : 403 ; inconnu : 404 `TRANSACTION_INCONNUE`.
+
+### Capture et annulation (L13, MERCHANT propriétaire)
+- `POST /api/acquirer/payments/{id}/capture` (corps facultatif `{"amount":…}`, la totalité par défaut) :
+  AUTORISEE → CAPTUREE via `POST /api/switch/captures`. 422 `MONTANT_SUPERIEUR_AUTORISE` ; déjà capturé du même
+  montant : renvoyé tel quel, autre montant : 409 `IDEMPOTENCY_CONFLICT`.
+- `POST /api/acquirer/payments/{id}/cancel` : AUTORISEE → ANNULEE via `POST /api/switch/authorizations/{id}/cancel`
+  (reversal `MERCHANT_CANCEL`, provision libérée chez C) ; déjà ANNULEE : renvoyé tel quel.
+- Autre statut : 409 `TRANSITION_INTERDITE` (contrôle local, le switch n'est pas appelé). Refus 404/409/422 du
+  switch ou de l'émetteur relayés avec leur `code`. Switch ou émetteur indisponible (pas de réponse, 5xx, circuit
+  ouvert) : **503 `BANQUE_INDISPONIBLE`**, le paiement reste AUTORISEE, l'opération (idempotente de bout en
+  bout) peut être redemandée. Même chaîne de résilience que le paiement (Bulkhead → CircuitBreaker → 10 s).
 
 ### Récupération des paiements EN_ATTENTE (L10)
 Un paiement sans décision (timeout vers le switch, ou crash entre l'inscription et la décision) n'est **jamais**

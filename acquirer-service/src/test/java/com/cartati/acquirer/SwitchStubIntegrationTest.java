@@ -83,6 +83,35 @@ public abstract class SwitchStubIntegrationTest extends PostgresIntegrationTest 
                 .content("{\"otp\":\"" + otp + "\"}"));
     }
 
+    /** Paiement POS de 1250 centimes AUTORISEE par le switch simulé. */
+    protected UUID authorizedPayment() throws Exception {
+        UUID transactionId = UUID.randomUUID();
+        switchAnswers(transactionId, authorized(transactionId));
+        pay(com.cartati.acquirer.support.PaymentFixtures.request(transactionId, merchant.getMerchantId(), 1250));
+        return transactionId;
+    }
+
+    protected ResultActions capture(UUID transactionId, Long amount) throws Exception {
+        var request = post("/api/acquirer/payments/{id}/capture", transactionId).with(TestJwt.merchant(merchantUser));
+        if (amount != null) {
+            request.contentType(MediaType.APPLICATION_JSON).content("{\"amount\":" + amount + "}");
+        }
+        return mvc.perform(request);
+    }
+
+    protected ResultActions cancel(UUID transactionId) throws Exception {
+        return mvc.perform(post("/api/acquirer/payments/{id}/cancel", transactionId).with(TestJwt.merchant(merchantUser)));
+    }
+
+    protected static void switchCaptures(ResponseDefinitionBuilder response) {
+        SWITCH.stubFor(WireMock.post(urlEqualTo("/api/switch/captures")).willReturn(response));
+    }
+
+    protected static void switchCancels(UUID transactionId, ResponseDefinitionBuilder response) {
+        SWITCH.stubFor(WireMock.post(urlEqualTo("/api/switch/authorizations/" + transactionId + "/cancel"))
+                .willReturn(response));
+    }
+
     /** Réponse d'autorisation du switch pour ce transactionId. */
     protected static void switchAnswers(UUID transactionId, ResponseDefinitionBuilder response) {
         SWITCH.stubFor(WireMock.post(urlEqualTo("/api/switch/authorizations"))
