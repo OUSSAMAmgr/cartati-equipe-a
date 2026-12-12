@@ -87,7 +87,15 @@ public class PaymentService {
         long start = System.nanoTime();
         SwitchOutcome outcome = gateway.authorize(forward);
         long latencyMs = elapsedMs(start);
-        Payment recorded = recordAuthorization(payment.getTransactionId(), outcome, latencyMs);
+        Payment recorded;
+        try {
+            recorded = recordAuthorization(payment.getTransactionId(), outcome, latencyMs);
+        } catch (IllegalTransitionException | OptimisticLockingFailureException concurrent) {
+            // L'événement payment.status du switch est arrivé avant sa réponse HTTP et a déjà enregistré la
+            // décision (et la réponse à rejouer) : on renvoie celle-ci
+            log.info("Décision déjà apprise par l'événement du switch");
+            recorded = store.get(payment.getTransactionId());
+        }
         log.info("Paiement {} {} ({}) : {} {} en {} ms", recorded.getChannel(), recorded.getAmount(),
                 recorded.getMaskedPan(), recorded.getStatus(), reasonOf(recorded), latencyMs);
         return new Result(store.storedResponse(recorded), recorded.getResponseHttpStatus(), false);

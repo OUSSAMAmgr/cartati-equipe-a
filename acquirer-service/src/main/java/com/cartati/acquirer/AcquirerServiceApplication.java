@@ -3,6 +3,7 @@ package com.cartati.acquirer;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Banque acquéreur (équipe A) : la banque du commerçant. Elle génère le parcours de paiement, l'inscrit
@@ -10,6 +11,8 @@ import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
  */
 @SpringBootApplication
 @ConfigurationPropertiesScan
+// Récupération des paiements EN_ATTENTE (PendingPaymentRecoveryJob)
+@EnableScheduling
 public class AcquirerServiceApplication {
 
     public static void main(String[] args) {
