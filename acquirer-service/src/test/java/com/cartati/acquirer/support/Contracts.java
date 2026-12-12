@@ -93,6 +93,16 @@ public final class Contracts {
         return builder.build();
     }
 
+    /**
+     * Message Kafka validé contre events.yaml : chaque topic y est une pseudo-opération {@code POST /events/<topic>}
+     * dont le corps est la valeur du message.
+     */
+    public static void assertValidEvent(String topic, String payload) {
+        Request request = new SimpleRequest.Builder("POST", "/events/" + topic)
+                .withContentType("application/json").withBody(payload).build();
+        assertValid("message " + topic, validator("events.yaml").validateRequest(request));
+    }
+
     /** Échoue avec la liste lisible des écarts au contrat. */
     public static void assertValid(String what, ValidationReport report) {
         List<String> errors = report.getMessages().stream()
