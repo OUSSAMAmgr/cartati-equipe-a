@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import com.cartati.acquirer.config.AcquirerProperties;
 import com.cartati.acquirer.domain.Merchant;
 import com.cartati.acquirer.domain.Payment;
+import com.cartati.acquirer.domain.PendingReason;
 import com.cartati.acquirer.dto.PaymentRequest;
 import com.cartati.acquirer.dto.PaymentResponse;
 import com.cartati.acquirer.exception.BankUnavailableException;
@@ -119,6 +120,33 @@ public class PaymentService {
             return PaymentMapper.toResponse(recorded);
         } catch (IllegalTransitionException | OptimisticLockingFailureException concurrent) {
             // Une requête concurrente (même OTP soumis deux fois) a déjà enregistré la décision : on la renvoie
+            return PaymentMapper.toResponse(store.get(transactionId));
+        }
+    }
+
+    /**
+     * Statut d'un paiement (écran « en attente »). EN_ATTENTE après un timeout : le journal du switch est relu ;
+     * seule une décision explicite qui s'y trouve change le statut. Switch muet, injoignable ou ignorant la
+     * transaction : le paiement reste EN_ATTENTE, jamais AUTORISEE par défaut.
+     */
+    public PaymentResponse get(UUID transactionId) {
+        Payment payment = store.get(transactionId);
+        merchants.requireAccessible(payment.getMerchantId(), true);
+        if (!payment.isAwaitingSwitchDecision()) {
+            return PaymentMapper.toResponse(payment);
+        }
+        SwitchOutcome outcome = gateway.transaction(transactionId);
+        if (!(outcome instanceof SwitchOutcome.Decided decided)
+                || decided.decision().pendingReason() == PendingReason.ISSUER_TIMEOUT) {
+            log.info("Paiement toujours sans décision du switch ({})", outcome.getClass().getSimpleName());
+            return PaymentMapper.toResponse(payment);
+        }
+        try {
+            Payment recorded = store.recordDecision(transactionId, decided.decision(), null, false);
+            log.info("Décision relue dans le journal du switch : {} {}", recorded.getStatus(), reasonOf(recorded));
+            return PaymentMapper.toResponse(recorded);
+        } catch (IllegalTransitionException | OptimisticLockingFailureException concurrent) {
+            // Décision enregistrée entre-temps par une autre requête : on la renvoie
             return PaymentMapper.toResponse(store.get(transactionId));
         }
     }

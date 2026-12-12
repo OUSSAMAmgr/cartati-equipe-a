@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -51,6 +52,15 @@ public class PaymentController {
         try (TransactionContext.Scope ignored = TransactionContext.open(transactionId)) {
             PaymentService.Result result = paymentService.create(request);
             return TransactionIds.respond(result.httpStatus(), result.body(), result.replayed(), transactionId);
+        }
+    }
+
+    @GetMapping("/{transactionId}")
+    @PreAuthorize("hasAnyRole('MERCHANT', 'ADMIN')")
+    @Operation(summary = "Statut d'un paiement (écran « en attente ») ; jamais AUTORISEE par défaut")
+    public ResponseEntity<PaymentResponse> get(@PathVariable UUID transactionId) {
+        try (TransactionContext.Scope ignored = TransactionContext.open(transactionId)) {
+            return TransactionIds.respond(200, paymentService.get(transactionId), false, transactionId);
         }
     }
 
