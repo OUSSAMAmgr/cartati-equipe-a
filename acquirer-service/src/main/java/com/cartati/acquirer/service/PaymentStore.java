@@ -75,6 +75,25 @@ public class PaymentStore {
         return remember(payment, true);
     }
 
+    /**
+     * Décision apprise après coup (événement du switch, relecture de son journal). Si aucune réponse n'a encore
+     * été envoyée au client (crash avant la décision), c'est celle-ci qui sera rejouée à un doublon du POST.
+     */
+    @Transactional
+    public Payment recordLateDecision(UUID transactionId, SwitchDecision decision) {
+        Payment payment = get(transactionId);
+        payment.applyDecision(decision, null, clock.instant());
+        return remember(payment, true);
+    }
+
+    /** Demande jamais parvenue au switch (inconnue de son journal bien après le budget) : refus définitif. */
+    @Transactional
+    public Payment recordNeverDelivered(UUID transactionId) {
+        Payment payment = get(transactionId);
+        payment.refuseWithoutSwitch(RefusalCode.BANQUE_INDISPONIBLE, null, clock.instant());
+        return remember(payment, true);
+    }
+
     /** Demande refusée par le switch avant toute autorisation (BIN inconnu) : aucune trace n'est gardée. */
     @Transactional
     public void discard(UUID transactionId) {
