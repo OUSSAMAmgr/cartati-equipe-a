@@ -103,6 +103,36 @@ public abstract class SwitchStubIntegrationTest extends PostgresIntegrationTest 
         return mvc.perform(post("/api/acquirer/payments/{id}/cancel", transactionId).with(TestJwt.merchant(merchantUser)));
     }
 
+    /** Paiement de 1250 centimes autorisé puis capturé en totalité. */
+    protected UUID capturedPayment() throws Exception {
+        UUID transactionId = authorizedPayment();
+        switchCaptures(com.cartati.acquirer.support.SwitchViews.captured(transactionId, 1250, 0, "CAPTUREE"));
+        capture(transactionId, null);
+        SWITCH.resetRequests();
+        return transactionId;
+    }
+
+    protected ResultActions refund(UUID transactionId, UUID refundId, long amount) throws Exception {
+        return mvc.perform(post("/api/acquirer/payments/{id}/refunds", transactionId).with(TestJwt.merchant(merchantUser))
+                .header("Idempotency-Key", refundId.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"refundId\":\"" + refundId + "\",\"amount\":" + amount + ",\"reason\":\"Article retourné\"}"));
+    }
+
+    protected static void switchRefunds(UUID refundId, ResponseDefinitionBuilder response) {
+        SWITCH.stubFor(WireMock.post(urlEqualTo("/api/switch/refunds"))
+                .withRequestBody(matchingJsonPath("$.refundId", equalTo(refundId.toString())))
+                .willReturn(response));
+    }
+
+    protected static ResponseDefinitionBuilder refunded(UUID refundId, UUID transactionId, long amount, long total,
+                                                        String status) {
+        return aResponse().withStatus(200).withHeader("Content-Type", "application/json")
+                .withBody("{\"refundId\":\"" + refundId + "\",\"transactionId\":\"" + transactionId + "\",\"amount\":"
+                        + amount + ",\"refundedTotal\":" + total + ",\"status\":\"" + status
+                        + "\",\"refundedAt\":\"2026-12-12T12:00:00Z\"}");
+    }
+
     protected static void switchCaptures(ResponseDefinitionBuilder response) {
         SWITCH.stubFor(WireMock.post(urlEqualTo("/api/switch/captures")).willReturn(response));
     }

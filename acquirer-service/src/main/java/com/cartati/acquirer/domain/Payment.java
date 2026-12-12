@@ -205,6 +205,24 @@ public class Payment {
         updatedAt = now;
     }
 
+    /**
+     * Remboursement confirmé par la banque, qui fait foi : le cumul remboursé devient son total (jamais en baisse,
+     * les confirmations peuvent arriver dans le désordre) et REMBOURSEE si elle l'annonce.
+     */
+    public void applyRefund(long refundedTotal, TransactionStatus bankStatus, Instant now) {
+        if (!isCaptured()) {
+            throw new IllegalTransitionException(status, TransactionStatus.REMBOURSEE);
+        }
+        if (refundedTotal < 0 || refundedTotal > capturedAmount) {
+            throw new IllegalArgumentException("total remboursé hors de [0, " + capturedAmount + "] : " + refundedTotal);
+        }
+        refundedAmount = Math.max(refundedAmount, refundedTotal);
+        if (bankStatus == TransactionStatus.REMBOURSEE && status == TransactionStatus.CAPTUREE) {
+            status = status.transitionTo(TransactionStatus.REMBOURSEE);
+        }
+        updatedAt = now;
+    }
+
     /** Vrai si le paiement a été capturé (CAPTUREE, ou REMBOURSEE ensuite). */
     public boolean isCaptured() {
         return status == TransactionStatus.CAPTUREE || status == TransactionStatus.REMBOURSEE;

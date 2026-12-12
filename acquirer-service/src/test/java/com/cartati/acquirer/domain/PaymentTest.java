@@ -122,4 +122,19 @@ class PaymentTest {
         refused.applyDecision(SwitchDecision.refused(RefusalCode.SOLDE_INSUFFISANT), 10L, NOW);
         assertThatThrownBy(() -> refused.cancel(NOW)).isInstanceOf(IllegalTransitionException.class);
     }
+
+    @Test
+    void the_refunded_total_of_the_bank_never_goes_down_and_a_full_refund_is_final() {
+        Payment payment = newPayment();
+        payment.applyDecision(SwitchDecision.authorized("A1B2C3"), 10L, NOW);
+        payment.capture(payment.getAmount(), NOW);
+
+        payment.applyRefund(300, TransactionStatus.CAPTUREE, NOW);
+        payment.applyRefund(100, TransactionStatus.CAPTUREE, NOW);
+        assertThat(payment.getRefundedAmount()).isEqualTo(300);
+        payment.applyRefund(payment.getAmount(), TransactionStatus.REMBOURSEE, NOW);
+        assertThat(payment.getStatus()).isEqualTo(TransactionStatus.REMBOURSEE);
+        assertThatThrownBy(() -> payment.applyRefund(payment.getAmount() + 1, TransactionStatus.REMBOURSEE, NOW))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

@@ -83,6 +83,11 @@ public class ResilientSwitchGateway {
         return reply(() -> client.capture(request));
     }
 
+    /** Remboursement (idempotent de bout en bout sur le refundId). */
+    public SwitchReply<SwitchRefundResponse> refund(SwitchRefundRequest request) {
+        return reply(() -> client.refund(request));
+    }
+
     /** Annulation d'un paiement autorisé (idempotente de bout en bout). */
     public SwitchReply<SwitchTransactionView> cancel(UUID transactionId) {
         return reply(() -> client.cancel(transactionId));

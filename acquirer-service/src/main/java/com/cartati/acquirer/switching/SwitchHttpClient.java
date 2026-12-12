@@ -111,6 +111,19 @@ public class SwitchHttpClient {
                 r -> r.status() != null && r.capturedAmount() != null, id);
     }
 
+    /** {@code POST /api/switch/refunds} (Idempotency-Key = refundId). */
+    public SwitchRefundResponse refund(SwitchRefundRequest request) {
+        UUID id = request.transactionId();
+        return call(() -> decisions.post().uri("/api/switch/refunds")
+                .header(TransactionContext.HEADER, id.toString())
+                .header(IDEMPOTENCY_KEY, request.refundId().toString())
+                .body(request)
+                .retrieve()
+                .body(SwitchRefundResponse.class), SwitchRefundResponse::transactionId,
+                r -> request.refundId().equals(r.refundId()) && r.status() != null && r.refundedTotal() != null
+                        && r.amount() != null, id);
+    }
+
     /** {@code POST /api/switch/authorizations/{id}/cancel} (idempotent). */
     public SwitchTransactionView cancel(UUID transactionId) {
         return call(() -> decisions.post().uri("/api/switch/authorizations/{id}/cancel", transactionId)

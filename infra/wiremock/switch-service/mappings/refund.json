@@ -1,0 +1,15 @@
+{
+  "name": "remboursement",
+  "priority": 10,
+  "request": {
+    "method": "POST",
+    "url": "/api/switch/refunds"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": "{\n  \"refundId\": \"{{jsonPath request.body '$.refundId'}}\",\n  \"transactionId\": \"{{jsonPath request.body '$.transactionId'}}\",\n  \"amount\": {{jsonPath request.body '$.amount'}},\n  \"refundedTotal\": {{jsonPath request.body '$.amount'}},\n  \"status\": \"CAPTUREE\",\n  \"refundedAt\": \"{{now}}\"\n}"
+  }
+}
