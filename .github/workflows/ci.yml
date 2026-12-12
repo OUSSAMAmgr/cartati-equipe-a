@@ -25,7 +25,7 @@ concurrency:
 env:
   COMPONENT: equipe-a
   # Specs que l'équipe fournit ou consomme : seules elles peuvent bloquer un changement d'épinglage
-  CONTRACTS_SPECS: acquirer.yaml switch.yaml
+  CONTRACTS_SPECS: acquirer.yaml switch.yaml events.yaml
   SOCLE_REPOSITORY: ${{ vars.SOCLE_REPOSITORY || format('{0}/cartati-socle', github.repository_owner) }}
   # Branche du socle alignée sur la nôtre (main ↔ main, tout le reste ↔ develop)
   SOCLE_REF: ${{ (github.base_ref || github.ref_name) == 'main' && 'main' || 'develop' }}
