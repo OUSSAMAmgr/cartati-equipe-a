@@ -94,6 +94,22 @@ public class PaymentStore {
         return remember(payment, true);
     }
 
+    /** Capture confirmée par le switch. */
+    @Transactional
+    public Payment recordCapture(UUID transactionId, long capturedAmount) {
+        Payment payment = get(transactionId);
+        payment.capture(capturedAmount, clock.instant());
+        return repository.saveAndFlush(payment);
+    }
+
+    /** Annulation confirmée par le switch. */
+    @Transactional
+    public Payment recordCancellation(UUID transactionId) {
+        Payment payment = get(transactionId);
+        payment.cancel(clock.instant());
+        return repository.saveAndFlush(payment);
+    }
+
     /** Demande refusée par le switch avant toute autorisation (BIN inconnu) : aucune trace n'est gardée. */
     @Transactional
     public void discard(UUID transactionId) {

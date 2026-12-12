@@ -189,6 +189,27 @@ public class Payment {
         touch(latencyMs, now);
     }
 
+    /** Capture confirmée par le switch : AUTORISEE → CAPTUREE pour {@code captured} centimes (≤ autorisé). */
+    public void capture(long captured, Instant now) {
+        if (captured <= 0 || captured > amount) {
+            throw new IllegalArgumentException("montant capturé hors de ]0, " + amount + "] : " + captured);
+        }
+        status = status.transitionTo(TransactionStatus.CAPTUREE);
+        capturedAmount = captured;
+        updatedAt = now;
+    }
+
+    /** Annulation par le commerçant confirmée par le switch (provision libérée) : AUTORISEE → ANNULEE. */
+    public void cancel(Instant now) {
+        status = status.transitionTo(TransactionStatus.ANNULEE);
+        updatedAt = now;
+    }
+
+    /** Vrai si le paiement a été capturé (CAPTUREE, ou REMBOURSEE ensuite). */
+    public boolean isCaptured() {
+        return status == TransactionStatus.CAPTUREE || status == TransactionStatus.REMBOURSEE;
+    }
+
     /** Mémorise la PREMIÈRE réponse envoyée au client du POST /payments (rejouée ensuite aux doublons). */
     public void rememberResponse(int httpStatus, String body) {
         if (responseHttpStatus == null) {
