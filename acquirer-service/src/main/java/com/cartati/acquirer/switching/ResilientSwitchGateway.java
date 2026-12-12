@@ -78,24 +78,53 @@ public class ResilientSwitchGateway {
         return execute(statusLimiter, () -> client.transaction(transactionId), SwitchTransactionView::toDecision);
     }
 
+    /** Capture (idempotente de bout en bout). */
+    public SwitchReply<SwitchTransactionView> capture(SwitchCaptureRequest request) {
+        return reply(() -> client.capture(request));
+    }
+
+    /** Annulation d'un paiement autorisé (idempotente de bout en bout). */
+    public SwitchReply<SwitchTransactionView> cancel(UUID transactionId) {
+        return reply(() -> client.cancel(transactionId));
+    }
+
     /** État du circuit vers le switch (tests, supervision). */
     public CircuitBreaker.State circuitState() {
         return circuitBreakers.circuitBreaker(INSTANCE).getState();
     }
 
     private <T> SwitchOutcome execute(TimeLimiter timeLimiter, Callable<T> call, Function<T, SwitchDecision> toDecision) {
+        try {
+            return new SwitchOutcome.Decided(toDecision.apply(guarded(timeLimiter, call).call()));
+        } catch (Exception e) {
+            SwitchOutcome outcome = classify(unwrap(e));
+            log.warn("Switch : {} (circuit {})", outcome, circuitState());
+            return outcome;
+        }
+    }
+
+    private <T> SwitchReply<T> reply(Callable<T> call) {
+        try {
+            return new SwitchReply.Success<>(guarded(decisionLimiter, call).call());
+        } catch (Exception e) {
+            SwitchReply<T> reply = switch (classify(unwrap(e))) {
+                case SwitchOutcome.TimedOut t -> new SwitchReply.TimedOut<>(t.reason());
+                case SwitchOutcome.Unavailable u -> new SwitchReply.Unavailable<>(u.reason());
+                case SwitchOutcome.Rejected r -> new SwitchReply.Rejected<>(r.httpStatus(), r.code());
+                case SwitchOutcome.Decided d -> throw new IllegalStateException("issue impossible : " + d);
+            };
+            log.warn("Switch : {} (circuit {})", reply, circuitState());
+            return reply;
+        }
+    }
+
+    /** Bulkhead ─► CircuitBreaker ─► TimeLimiter ─► appel, dans le MDC de la requête. */
+    private <T> Callable<T> guarded(TimeLimiter timeLimiter, Callable<T> call) {
         CircuitBreaker circuitBreaker = circuitBreakers.circuitBreaker(INSTANCE);
         Bulkhead bulkhead = bulkheads.bulkhead(INSTANCE);
         Callable<T> inContext = withCallerMdc(call);
         Callable<T> timed = TimeLimiter.decorateFutureSupplier(timeLimiter, () -> executor.submit(inContext));
-        Callable<T> guarded = Bulkhead.decorateCallable(bulkhead, CircuitBreaker.decorateCallable(circuitBreaker, timed));
-        try {
-            return new SwitchOutcome.Decided(toDecision.apply(guarded.call()));
-        } catch (Exception e) {
-            SwitchOutcome outcome = classify(unwrap(e));
-            log.warn("Switch : {} (circuit {})", outcome, circuitBreaker.getState());
-            return outcome;
-        }
+        return Bulkhead.decorateCallable(bulkhead, CircuitBreaker.decorateCallable(circuitBreaker, timed));
     }
 
     private static SwitchOutcome classify(Throwable e) {

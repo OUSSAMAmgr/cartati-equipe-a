@@ -99,6 +99,27 @@ public class SwitchHttpClient {
                 r -> r.status() != null, transactionId);
     }
 
+    /** {@code POST /api/switch/captures} (idempotent sur transactionId). */
+    public SwitchTransactionView capture(SwitchCaptureRequest request) {
+        UUID id = request.transactionId();
+        return call(() -> decisions.post().uri("/api/switch/captures")
+                .header(TransactionContext.HEADER, id.toString())
+                .header(IDEMPOTENCY_KEY, id.toString())
+                .body(request)
+                .retrieve()
+                .body(SwitchTransactionView.class), SwitchTransactionView::transactionId,
+                r -> r.status() != null && r.capturedAmount() != null, id);
+    }
+
+    /** {@code POST /api/switch/authorizations/{id}/cancel} (idempotent). */
+    public SwitchTransactionView cancel(UUID transactionId) {
+        return call(() -> decisions.post().uri("/api/switch/authorizations/{id}/cancel", transactionId)
+                .header(TransactionContext.HEADER, transactionId.toString())
+                .retrieve()
+                .body(SwitchTransactionView.class), SwitchTransactionView::transactionId,
+                r -> r.status() != null, transactionId);
+    }
+
     /** {@code GET /api/switch/transactions/{id}}. */
     public SwitchTransactionView transaction(UUID transactionId) {
         return call(() -> status.get().uri("/api/switch/transactions/{id}", transactionId)
