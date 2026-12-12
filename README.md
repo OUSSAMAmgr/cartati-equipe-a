@@ -148,6 +148,15 @@ racine de ce dépôt + contexte nommé `socle` pour compiler `cartati-commons` s
   ouvert) : **503 `BANQUE_INDISPONIBLE`**, le paiement reste AUTORISEE, l'opération (idempotente de bout en
   bout) peut être redemandée. Même chaîne de résilience que le paiement (Bulkhead → CircuitBreaker → 10 s).
 
+### Remboursements (L13)
+- `POST /api/acquirer/payments/{id}/refunds` (MERCHANT propriétaire, `Idempotency-Key` = `refundId` obligatoire,
+  sinon 400) : `{"refundId":…,"amount":…,"reason":…}`. Paiement CAPTUREE (ou REMBOURSEE), sinon 409 ; somme ≤
+  capturé selon A (422 `REMBOURSEMENT_EXCESSIF`) puis relais `POST /api/switch/refunds` : l'émetteur fait foi et
+  contrôle la somme sous son verrou. Confirmation inscrite dans `refunds` (V4) et reportée sur le paiement (cumul
+  de la banque, REMBOURSEE au total). 201 ; même `refundId` : réponse rejouée (`Idempotent-Replayed`), autre
+  montant : 409. Panne : 503, rien d'inscrit, le même `refundId` peut être renvoyé.
+- `GET /api/acquirer/payments/{id}/refunds` (MERCHANT propriétaire ou ADMIN) : du plus ancien au plus récent.
+
 ### Récupération des paiements EN_ATTENTE (L10)
 Un paiement sans décision (timeout vers le switch, ou crash entre l'inscription et la décision) n'est **jamais**
 AUTORISEE par défaut ; il est tranché par deux voies indépendantes :
