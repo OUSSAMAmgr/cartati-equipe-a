@@ -63,7 +63,7 @@ public abstract class SwitchStubIntegrationTest extends PostgresIntegrationTest 
     protected Merchant merchant;
 
     @BeforeEach
-    void resetSwitchAndMerchant() {
+    protected void resetSwitchAndMerchant() {
         SWITCH.resetAll();
         circuitBreakers.getAllCircuitBreakers().forEach(CircuitBreaker::reset);
         merchantUser = UUID.randomUUID();

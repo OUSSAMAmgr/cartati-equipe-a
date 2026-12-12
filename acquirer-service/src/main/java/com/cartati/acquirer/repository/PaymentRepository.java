@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.cartati.acquirer.domain.Payment;
+import com.cartati.commons.transaction.TransactionStatus;
 
 public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
@@ -20,4 +21,21 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
             + "AND (pending_reason IS NULL OR pending_reason = 'ISSUER_TIMEOUT') AND updated_at < :before "
             + "ORDER BY updated_at LIMIT :limit", nativeQuery = true)
     List<UUID> findUndecidedBefore(@Param("before") Instant before, @Param("limit") int limit);
+
+    /** Ligne du relevé : statut, nombre, somme des montants, somme capturée (index merchant_id, created_at). */
+    interface StatusSums {
+        TransactionStatus getStatus();
+        long getCount();
+        long getAmount();
+        long getCaptured();
+    }
+
+    @Query("SELECT p.status AS status, COUNT(p) AS count, COALESCE(SUM(p.amount), 0) AS amount, "
+            + "COALESCE(SUM(p.capturedAmount), 0) AS captured FROM Payment p "
+            + "WHERE p.merchantId = :merchantId AND p.createdAt >= :from AND p.createdAt < :to GROUP BY p.status")
+    List<StatusSums> sumByStatus(@Param("merchantId") String merchantId, @Param("from") Instant from,
+                                 @Param("to") Instant to);
+
+    List<Payment> findByMerchantIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAt(
+            String merchantId, Instant from, Instant to);
 }
