@@ -18,6 +18,9 @@ cartati:
       relay-enabled: false
   # Budget court pour des tests rapides (production : 10 s) ; le switch est un WireMock (SwitchStubIntegrationTest)
   acquirer:
+    # Récupération des EN_ATTENTE appelée explicitement par les tests (PaymentRecovery)
+    recovery:
+      enabled: false
     switch-timeout: PT2S
     switch-status-timeout: PT1S
 
