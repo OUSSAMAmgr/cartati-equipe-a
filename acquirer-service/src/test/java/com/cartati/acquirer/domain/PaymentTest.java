@@ -96,4 +96,30 @@ class PaymentTest {
         assertThat(payment.getResponseHttpStatus()).isEqualTo(202);
         assertThat(payment.getResponseBody()).isEqualTo("{\"first\":true}");
     }
+
+    @Test
+    void an_authorized_payment_is_captured_once_for_at_most_its_amount() {
+        Payment payment = newPayment();
+        payment.applyDecision(SwitchDecision.authorized("A1B2C3"), 10L, NOW);
+        assertThatThrownBy(() -> payment.capture(payment.getAmount() + 1, NOW)).isInstanceOf(IllegalArgumentException.class);
+
+        payment.capture(payment.getAmount(), NOW.plusSeconds(5));
+
+        assertThat(payment.getStatus()).isEqualTo(TransactionStatus.CAPTUREE);
+        assertThat(payment.isCaptured()).isTrue();
+        assertThatThrownBy(() -> payment.capture(1, NOW)).isInstanceOf(IllegalTransitionException.class);
+        assertThatThrownBy(() -> payment.cancel(NOW)).isInstanceOf(IllegalTransitionException.class);
+    }
+
+    @Test
+    void only_an_authorized_payment_can_be_cancelled() {
+        Payment authorized = newPayment();
+        authorized.applyDecision(SwitchDecision.authorized("A1B2C3"), 10L, NOW);
+        authorized.cancel(NOW);
+        assertThat(authorized.getStatus()).isEqualTo(TransactionStatus.ANNULEE);
+
+        Payment refused = newPayment();
+        refused.applyDecision(SwitchDecision.refused(RefusalCode.SOLDE_INSUFFISANT), 10L, NOW);
+        assertThatThrownBy(() -> refused.cancel(NOW)).isInstanceOf(IllegalTransitionException.class);
+    }
 }
