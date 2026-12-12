@@ -163,6 +163,25 @@ class AcquirerContractTest extends SwitchStubIntegrationTest {
     }
 
     @Test
+    void refunds_follow_the_contract() throws Exception {
+        UUID tx = capturedPayment();
+        UUID refundId = UUID.randomUUID();
+        switchRefunds(refundId, refunded(refundId, tx, 250, 250, "CAPTUREE"));
+        refund(tx, refundId, 250).andExpect(status().isCreated()).andExpect(openApi().isValid(ACQUIRER));
+        refund(tx, refundId, 250).andExpect(status().isCreated()).andExpect(openApi().isValid(ACQUIRER));
+        refund(tx, refundId, 300).andExpect(status().isConflict()).andExpect(openApi().isValid(ACQUIRER));
+        refund(tx, UUID.randomUUID(), 1001).andExpect(status().isUnprocessableEntity())
+                .andExpect(openApi().isValid(ACQUIRER));
+        UUID unavailable = UUID.randomUUID();
+        switchRefunds(unavailable, problem(503, "BANQUE_INDISPONIBLE"));
+        refund(tx, unavailable, 100).andExpect(status().isServiceUnavailable()).andExpect(openApi().isValid(ACQUIRER));
+        mvc.perform(get("/api/acquirer/payments/{id}/refunds", tx).with(TestJwt.merchant(merchantUser)))
+                .andExpect(status().isOk()).andExpect(openApi().isValid(ACQUIRER));
+        mvc.perform(get("/api/acquirer/payments/{id}/refunds", tx).with(TestJwt.merchant(UUID.randomUUID())))
+                .andExpect(status().isForbidden()).andExpect(openApi().isValid(ACQUIRER));
+    }
+
+    @Test
     void merchant_endpoints_follow_the_contract() throws Exception {
         UUID userId = UUID.randomUUID();
         mvc.perform(post("/api/acquirer/merchants").with(TestJwt.admin())
