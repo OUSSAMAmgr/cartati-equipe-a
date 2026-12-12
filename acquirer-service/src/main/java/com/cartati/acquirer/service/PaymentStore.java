@@ -1,6 +1,7 @@
 package com.cartati.acquirer.service;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -8,6 +9,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.cartati.acquirer.domain.Payment;
+import com.cartati.acquirer.domain.Refund;
+import com.cartati.acquirer.repository.RefundRepository;
+import com.cartati.acquirer.switching.SwitchRefundResponse;
 import com.cartati.acquirer.domain.SwitchDecision;
 import com.cartati.acquirer.dto.PaymentResponse;
 import com.cartati.acquirer.exception.PaymentNotFoundException;
@@ -27,11 +31,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public class PaymentStore {
 
     private final PaymentRepository repository;
+    private final RefundRepository refunds;
     private final ObjectMapper json;
     private final Clock clock;
 
-    public PaymentStore(PaymentRepository repository, ObjectMapper json, Clock clock) {
+    public PaymentStore(PaymentRepository repository, RefundRepository refunds, ObjectMapper json, Clock clock) {
         this.repository = repository;
+        this.refunds = refunds;
         this.json = json;
         this.clock = clock;
     }
@@ -100,6 +106,31 @@ public class PaymentStore {
         Payment payment = get(transactionId);
         payment.capture(capturedAmount, clock.instant());
         return repository.saveAndFlush(payment);
+    }
+
+    /**
+     * Remboursement confirmé par la banque : reporté sur le paiement et inscrit une fois (clé refundId), dans
+     * une transaction. Renvoie le remboursement inscrit (celui d'une requête concurrente s'il existe déjà).
+     */
+    @Transactional
+    public Refund recordRefund(SwitchRefundResponse confirmed, String reason) {
+        Optional<Refund> known = refunds.findById(confirmed.refundId());
+        if (known.isPresent()) {
+            return known.get();
+        }
+        Payment payment = get(confirmed.transactionId());
+        payment.applyRefund(confirmed.refundedTotal(), confirmed.status(), clock.instant());
+        repository.saveAndFlush(payment);
+        return refunds.saveAndFlush(Refund.create(confirmed.refundId(), payment, confirmed.amount(), reason,
+                confirmed.refundedTotal(), payment.getStatus(), clock.instant()));
+    }
+
+    public Optional<Refund> findRefund(UUID refundId) {
+        return refunds.findById(refundId);
+    }
+
+    public List<Refund> refundsOf(UUID transactionId) {
+        return refunds.findByTransactionIdOrderByCreatedAt(transactionId);
     }
 
     /** Annulation confirmée par le switch. */

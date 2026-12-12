@@ -1,5 +1,6 @@
 package com.cartati.acquirer.web;
 
+import java.util.List;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
@@ -18,8 +19,11 @@ import com.cartati.acquirer.dto.CaptureRequest;
 import com.cartati.acquirer.dto.OtpSubmission;
 import com.cartati.acquirer.dto.PaymentRequest;
 import com.cartati.acquirer.dto.PaymentResponse;
+import com.cartati.acquirer.dto.RefundRequest;
+import com.cartati.acquirer.dto.RefundResponse;
 import com.cartati.acquirer.service.PaymentOperations;
 import com.cartati.acquirer.service.PaymentService;
+import com.cartati.acquirer.service.RefundService;
 import com.cartati.commons.web.TransactionContext;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,10 +41,12 @@ public class PaymentController {
 
     private final PaymentService paymentService;
     private final PaymentOperations operations;
+    private final RefundService refunds;
 
-    public PaymentController(PaymentService paymentService, PaymentOperations operations) {
+    public PaymentController(PaymentService paymentService, PaymentOperations operations, RefundService refunds) {
         this.paymentService = paymentService;
         this.operations = operations;
+        this.refunds = refunds;
     }
 
     @PostMapping
@@ -96,6 +102,29 @@ public class PaymentController {
         try (TransactionContext.Scope ignored = TransactionContext.open(transactionId)) {
             return TransactionIds.respond(200, operations.capture(transactionId,
                     request == null ? null : request.amount()), false, transactionId);
+        }
+    }
+
+    @PostMapping("/{transactionId}/refunds")
+    @PreAuthorize("hasRole('MERCHANT')")
+    @Operation(summary = "Rembourser tout ou partie d'un paiement capturé (Idempotency-Key = refundId)")
+    public ResponseEntity<RefundResponse> refund(
+            @PathVariable UUID transactionId,
+            @RequestHeader(value = TransactionIds.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @Valid @RequestBody RefundRequest request) {
+        TransactionIds.requireIdempotencyKey(idempotencyKey, request.refundId());
+        try (TransactionContext.Scope ignored = TransactionContext.open(transactionId)) {
+            RefundService.Result result = refunds.refund(transactionId, request);
+            return TransactionIds.respond(201, result.body(), result.replayed(), transactionId);
+        }
+    }
+
+    @GetMapping("/{transactionId}/refunds")
+    @PreAuthorize("hasAnyRole('MERCHANT', 'ADMIN')")
+    @Operation(summary = "Remboursements d'un paiement, du plus ancien au plus récent")
+    public List<RefundResponse> refunds(@PathVariable UUID transactionId) {
+        try (TransactionContext.Scope ignored = TransactionContext.open(transactionId)) {
+            return refunds.list(transactionId);
         }
     }
 }
