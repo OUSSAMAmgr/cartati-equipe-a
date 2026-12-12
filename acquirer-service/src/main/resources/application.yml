@@ -44,3 +44,39 @@ management:
 
 # Validation des JWT par cartati-commons : JWKS de user-service (CARTATI_SECURITY_JWT_JWKSETURI),
 # ou clé publique fixe (CARTATI_SECURITY_JWT_PUBLICKEY) pour travailler sans le socle.
+
+
+cartati:
+  acquirer:
+    # Identifiant de la banque acquéreur transmis au switch (journal, compensation)
+    acquirer-id: BANK_A
+    # Budget A→B du contrat (x-timeout-ms 10000) : TimeLimiter et timeout de lecture. Front→A = 15 s.
+    switch-timeout: PT10S
+    switch-connect-timeout: PT1S
+    # Interrogation du journal du switch par GET /payments/{id} (paiement EN_ATTENTE après timeout)
+    switch-status-timeout: PT3S
+    # Défaut : Eureka ; local : SWITCH_URL=http://localhost:8083 (vrai service ou stub WireMock)
+    switch-url: ${SWITCH_URL:lb://switch-service}
+
+# Résilience vers le switch (instance « switch »). Le TimeLimiter est construit depuis cartati.acquirer.*.
+# Pas d'indicateur de santé : un switch en panne ne doit pas rendre l'acquéreur « unhealthy » (autoheal).
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        automatic-transition-from-open-to-half-open-enabled: true
+        permitted-number-of-calls-in-half-open-state: 3
+        # Timeouts, 5xx, connexion refusée = échecs ; un refus 4xx du switch n'en est pas un
+        record-failure-predicate: com.cartati.acquirer.switching.SwitchFailurePredicate
+        register-health-indicator: false
+  bulkhead:
+    configs:
+      default:
+        # Au plus 100 appels simultanés vers le switch ; au-delà refus immédiat (BANQUE_INDISPONIBLE)
+        max-concurrent-calls: 100
+        max-wait-duration: 0
