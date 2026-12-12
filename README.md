@@ -81,6 +81,32 @@ racine de ce dépôt + contexte nommé `socle` pour compiler `cartati-commons` s
   à chaque usage, puisque toutes les routes commerçant exigent un JWT de rôle MERCHANT dont le `sub` est le
   `userId` du commerçant.
 
+### Paiement par carte (`POST /api/acquirer/payments`, rôle MERCHANT)
+- `transactionId` généré par le front, répété dans `Idempotency-Key` (obligatoire, sinon 400) et transmis
+  inchangé au switch (`X-Transaction-Id`, `Idempotency-Key`). Le commerçant doit être celui du JWT (403 sinon).
+- Ordre : PAN valide (Luhn, sinon 422 `CARTE_INVALIDE`) → **paiement inscrit `EN_ATTENTE` dans sa propre
+  transaction, avant l'appel au switch** → appel du switch (aucune transaction de base ouverte pendant l'appel)
+  → décision enregistrée avec la **réponse envoyée** (statut HTTP + corps), rejouée telle quelle aux doublons.
+- Appel du switch (`SWITCH_URL`, défaut `lb://switch-service`) :
+  `Bulkhead (100) ─► CircuitBreaker ─► TimeLimiter 10 s ─► RestClient (connexion 1 s, lecture 10 s)`, pas de Retry.
+
+| Ce qui arrive | Réponse au front | Paiement |
+|---|---|---|
+| Décision du switch | 201 AUTORISEE / REFUSEE, ou 201 EN_ATTENTE `OTP_REQUIRED` | idem |
+| Pas de réponse en 10 s, coupure, 5xx, réponse incohérente, switch lui-même sans réponse de C | 202 EN_ATTENTE `ISSUER_TIMEOUT` | EN_ATTENTE (jamais AUTORISEE) |
+| Connexion refusée, aucune instance, circuit ouvert, bulkhead plein, 400/401/403/429 du switch | 201 REFUSEE `BANQUE_INDISPONIBLE`, immédiat | idem |
+| 422 `BIN_INCONNU` du switch | 422 `BIN_INCONNU` | supprimé (rien n'existe nulle part) |
+| Doublon pendant le premier appel | 202 état courant (EN_ATTENTE) | un seul appel au switch |
+| Même `transactionId`, autre demande | 409 `IDEMPOTENCY_CONFLICT` | inchangé |
+
+- OTP (`POST /api/acquirer/payments/{id}/otp`, MERCHANT propriétaire) : relayé au switch. Décision déjà prise :
+  état courant, switch non rappelé. EN_ATTENTE sans OTP demandé : 409 `OTP_NON_ATTENDU`. Pas de réponse : EN_ATTENTE
+  `ISSUER_TIMEOUT`. Switch injoignable : 503 `BANQUE_INDISPONIBLE`, l'OTP peut être ressaisi.
+- Canal WALLET refusé (400) jusqu'au token-service (L15). Jamais de PAN complet, CVV ni OTP en base ou dans
+  les logs (PAN masqué ; `toString()` des DTO masqués ; test `pan_cvv_and_otp_never_appear_in_the_logs`).
+- Test avec le stub local : cartes `...0002` à `...0006` du tableau ci-dessus (PAN complets valides au sens de
+  Luhn à choisir dans le BIN 453210, ex. `4532100000000015` autorisée).
+
 ### JWT sans le socle complet
 Le service valide les JWT de user-service (cartati-commons) en lisant son JWKS
 (`CARTATI_SECURITY_JWT_JWKSETURI`, défaut `http://localhost:8080/.well-known/jwks.json` via la gateway).
