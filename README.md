@@ -137,6 +137,20 @@ racine de ce dépôt + contexte nommé `socle` pour compiler `cartati-commons` s
   REFUSEE, ANNULEE) change le statut ; switch muet, injoignable, 404 ou encore EN_ATTENTE : le paiement reste
   **EN_ATTENTE, jamais AUTORISEE par défaut**. Autre commerçant : 403 ; inconnu : 404 `TRANSACTION_INCONNUE`.
 
+### Récupération des paiements EN_ATTENTE (L10)
+Un paiement sans décision (timeout vers le switch, ou crash entre l'inscription et la décision) n'est **jamais**
+AUTORISEE par défaut ; il est tranché par deux voies indépendantes :
+- **Événement** `payment.status` du switch (`SwitchStatusListener`, `source: SWITCH` seulement, idempotent par
+  `eventId`) : appliqué s'il fait avancer un paiement EN_ATTENTE (décision finale, ou état du switch après un
+  crash) ; un événement ancien est sans effet. Cas nominal du timeout : le switch publie ANNULEE quand l'émetteur
+  a acquitté le reversal.
+- **Relecture du journal** (`PendingPaymentRecoveryJob`, toutes les 30 s) : paiements EN_ATTENTE sans motif ou
+  `ISSUER_TIMEOUT` inchangés depuis 30 s. Décision trouvée → appliquée ; switch toujours sans décision ou
+  injoignable → rien ; paiement inconnu du switch depuis 2 min → REFUSEE `BANQUE_INDISPONIBLE` (jamais transmis).
+- Paiement perdu dans un crash : la décision apprise devient la réponse stockée, rejouée à un doublon du POST.
+  Si l'événement arrive avant la réponse HTTP du switch, la réponse au client est celle déjà enregistrée.
+- Réglages `cartati.acquirer.recovery.*` (`enabled`, `check-every`, `min-age`, `give-up-after`, `batch-size`).
+
 ### Kafka (contrat `events.yaml`)
 - Consommateur idempotent (table `processed_events`) et outbox (`outbox_events`) de `cartati-commons`, migration
   V3 ; topic `payment.status` déclaré avec son `.DLT`.

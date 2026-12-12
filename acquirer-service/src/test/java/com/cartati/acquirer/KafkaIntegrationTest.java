@@ -28,7 +28,7 @@ import org.testcontainers.kafka.KafkaContainer;
         "cartati.kafka.topics.partitions=2",
         "logging.level.org.apache.kafka=WARN"
 })
-public abstract class KafkaIntegrationTest extends PostgresIntegrationTest {
+public abstract class KafkaIntegrationTest extends SwitchStubIntegrationTest {
 
     protected static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:3.9.1");
 
