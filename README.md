@@ -107,6 +107,13 @@ racine de ce dépôt + contexte nommé `socle` pour compiler `cartati-commons` s
 - Test avec le stub local : cartes `...0002` à `...0006` du tableau ci-dessus (PAN complets valides au sens de
   Luhn à choisir dans le BIN 453210, ex. `4532100000000015` autorisée).
 
+### Statut (`GET /api/acquirer/payments/{id}`, MERCHANT propriétaire ou ADMIN)
+- Paiement décidé, ou EN_ATTENTE d'OTP : renvoyé tel quel, sans appel au switch.
+- EN_ATTENTE `ISSUER_TIMEOUT` : le journal du switch est relu (`GET /api/switch/transactions/{id}`, budget
+  `cartati.acquirer.switch-status-timeout` = 3 s). Seule une décision explicite qui s'y trouve (AUTORISEE,
+  REFUSEE, ANNULEE) change le statut ; switch muet, injoignable, 404 ou encore EN_ATTENTE : le paiement reste
+  **EN_ATTENTE, jamais AUTORISEE par défaut**. Autre commerçant : 403 ; inconnu : 404 `TRANSACTION_INCONNUE`.
+
 ### JWT sans le socle complet
 Le service valide les JWT de user-service (cartati-commons) en lisant son JWKS
 (`CARTATI_SECURITY_JWT_JWKSETURI`, défaut `http://localhost:8080/.well-known/jwks.json` via la gateway).
