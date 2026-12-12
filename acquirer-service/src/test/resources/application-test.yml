@@ -2,3 +2,19 @@
 eureka:
   client:
     enabled: false
+
+# Budget court pour des tests rapides (production : 10 s) ; le switch est un WireMock (SwitchStubIntegrationTest)
+cartati:
+  acquirer:
+    switch-timeout: PT2S
+    switch-status-timeout: PT1S
+
+# Circuit rapide à ouvrir et qui reste ouvert pendant un test (remis à zéro avant chaque test)
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 4
+        minimum-number-of-calls: 4
+        wait-duration-in-open-state: 60s
+        automatic-transition-from-open-to-half-open-enabled: false
