@@ -1,0 +1,4 @@
+# Base : PostgreSQL Testcontainers (PostgresIntegrationTest, @ServiceConnection). Pas d'Eureka en test.
+eureka:
+  client:
+    enabled: false

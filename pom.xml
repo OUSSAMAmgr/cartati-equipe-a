@@ -20,7 +20,8 @@
     <description>Services de l'équipe A (le commerçant envoie la demande d'autorisation au switch et affiche le résultat). Le socle (gateway, discovery, utilisateurs) est dans cartati-socle.</description>
 
     <modules>
-        <!-- Ajoutés au fil des lots : - `acquirer-service` : commerçants, paiements, statuts (EN_ATTENTE jamais AUTORISEE par défaut), OTP, annulations, remboursements, relevés -->
+        <!-- acquirer-service : commerçants, paiements, statuts (EN_ATTENTE jamais AUTORISEE par défaut), OTP, annulations, remboursements, relevés -->
+        <module>acquirer-service</module>
     </modules>
 
     <properties>
@@ -29,6 +30,10 @@
         <springdoc.version>2.6.0</springdoc.version>
         <!-- Bibliothèque commune publiée par cartati-socle (mvn install en local, GitHub Packages en CI) -->
         <cartati-commons.version>0.1.0-SNAPSHOT</cartati-commons.version>
+        <!-- Comme le socle : remplace la 1.19.8 de Spring Boot 3.3, refusée par Docker Engine 29 (API trop ancienne) -->
+        <testcontainers.version>1.21.4</testcontainers.version>
+        <!-- Même version que l'image des stubs locaux (infra/docker-compose.local.yml) -->
+        <wiremock.version>3.9.2</wiremock.version>
     </properties>
 
     <dependencyManagement>

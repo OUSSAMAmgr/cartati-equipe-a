@@ -1,0 +1,39 @@
+# syntax=docker/dockerfile:1.7
+# Image d'acquirer-service (port 8082). Contexte = racine de cartati-equipe-a, contexte nommé « socle » =
+# racine de cartati-socle (cartati-commons compilé pendant le build, jamais copié dans ce dépôt) :
+#   docker build -f acquirer-service/Dockerfile --build-context socle=../cartati-socle -t cartati/acquirer-service .
+# Dans l'environnement commun : cd cartati-socle/infra && COMPOSE_PROFILES=equipe-a docker compose up -d --build
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /src
+# 1. cartati-commons (et le pom parent du socle) installés dans le cache Maven de l'image de build
+COPY --from=socle pom.xml /socle/pom.xml
+COPY --from=socle cartati-commons /socle/cartati-commons
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn -q -B -N -f /socle/pom.xml install \
+ && mvn -q -B -f /socle/cartati-commons/pom.xml install -DskipTests
+# 2. Le service. Les tests tournent en CI (mvn verify), pas ici.
+COPY pom.xml ./
+COPY acquirer-service ./acquirer-service
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn -q -B -pl acquirer-service -am package -DskipTests \
+ && cp acquirer-service/target/acquirer-service-*.jar /app.jar \
+ && java -Djarmode=layertools -jar /app.jar extract --destination /layers
+
+# Image d'exécution minimale (JRE seul, pas de Maven ni de sources).
+FROM eclipse-temurin:21-jre-alpine
+RUN addgroup -S cartati && adduser -S -G cartati cartati
+WORKDIR /app
+# Couches de la moins à la plus souvent modifiée : un changement de code ne recopie pas les dépendances.
+COPY --from=build /layers/dependencies/ ./
+COPY --from=build /layers/spring-boot-loader/ ./
+COPY --from=build /layers/snapshot-dependencies/ ./
+COPY --from=build /layers/application/ ./
+# Jamais root dans le conteneur.
+USER cartati
+EXPOSE 8082
+# Le tas suit la limite mémoire du conteneur ; en cas d'OutOfMemoryError le processus s'arrête et Docker le relance.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
+# Sonde de disponibilité Actuator : utilisée par depends_on (service_healthy) et par autoheal.
+HEALTHCHECK --interval=10s --timeout=3s --start-period=90s --retries=5 \
+  CMD wget -qO- http://localhost:8082/actuator/health/readiness > /dev/null || exit 1
+ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]
