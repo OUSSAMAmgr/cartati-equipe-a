@@ -157,6 +157,14 @@ racine de ce dépôt + contexte nommé `socle` pour compiler `cartati-commons` s
   montant : 409. Panne : 503, rien d'inscrit, le même `refundId` peut être renvoyé.
 - `GET /api/acquirer/payments/{id}/refunds` (MERCHANT propriétaire ou ADMIN) : du plus ancien au plus récent.
 
+### Relevé journalier (L13)
+`GET /api/acquirer/statements/daily?date=AAAA-MM-JJ[&merchantId=…]` : paiements créés pendant la journée UTC,
+nombre et montant par statut (les 6, même à zéro), `refundedAmount` = remboursements effectués ce jour-là (même
+sur des paiements plus anciens), `netAmount` = capturé des paiements du jour − `refundedAmount`. Sommes faites
+par PostgreSQL en BIGINT (centimes). `Accept: text/csv` : export d'une ligne par paiement (`;`, PAN masqué,
+pièce jointe). MERCHANT : son commerçant (`merchantId` ignoré) ; ADMIN : `merchantId` obligatoire. Date absente
+ou illisible : 400 `VALIDATION_ERROR`. Tests : `StatementIntegrationTest`.
+
 ### Récupération des paiements EN_ATTENTE (L10)
 Un paiement sans décision (timeout vers le switch, ou crash entre l'inscription et la décision) n'est **jamais**
 AUTORISEE par défaut ; il est tranché par deux voies indépendantes :

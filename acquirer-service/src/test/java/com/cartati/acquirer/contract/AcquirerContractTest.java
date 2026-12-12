@@ -182,6 +182,19 @@ class AcquirerContractTest extends SwitchStubIntegrationTest {
     }
 
     @Test
+    void daily_statement_follows_the_contract() throws Exception {
+        capturedPayment();
+        String day = java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString();
+        mvc.perform(get("/api/acquirer/statements/daily").param("date", day).with(TestJwt.merchant(merchantUser)))
+                .andExpect(status().isOk()).andExpect(openApi().isValid(ACQUIRER));
+        mvc.perform(get("/api/acquirer/statements/daily").param("date", day).with(TestJwt.merchant(merchantUser))
+                        .header("Accept", "text/csv"))
+                .andExpect(status().isOk()).andExpect(openApi().isValid(ACQUIRER));
+        mvc.perform(get("/api/acquirer/statements/daily").param("date", day).with(TestJwt.admin()))
+                .andExpect(status().isBadRequest()).andExpect(openApi().isValid(ACQUIRER));
+    }
+
+    @Test
     void merchant_endpoints_follow_the_contract() throws Exception {
         UUID userId = UUID.randomUUID();
         mvc.perform(post("/api/acquirer/merchants").with(TestJwt.admin())
