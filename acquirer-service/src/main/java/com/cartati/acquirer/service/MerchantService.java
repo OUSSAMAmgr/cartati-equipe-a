@@ -68,12 +68,13 @@ public class MerchantService {
     }
 
     /**
-     * Le commerçant {@code merchantId}, à condition que l'appelant en soit l'utilisateur (ou un administrateur
-     * si {@code adminAllowed}). Commerçant inconnu ou d'un autre : 403, sans distinguer (pas d'énumération).
+     * Le commerçant {@code merchantId}, à condition que l'appelant en soit l'utilisateur (ou le back-office,
+     * ADMIN ou AGENT, si {@code backOfficeAllowed} : consultation seulement). Commerçant inconnu ou d'un autre :
+     * 403, sans distinguer (pas d'énumération).
      */
-    public Merchant requireAccessible(String merchantId, boolean adminAllowed) {
+    public Merchant requireAccessible(String merchantId, boolean backOfficeAllowed) {
         Merchant merchant = repository.findById(merchantId).orElse(null);
-        if (adminAllowed && caller.isAdmin()) {
+        if (backOfficeAllowed && caller.isBackOffice()) {
             if (merchant == null) {
                 throw new MerchantNotFoundException();
             }

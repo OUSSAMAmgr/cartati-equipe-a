@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.cartati.acquirer.domain.Payment;
+import com.cartati.acquirer.domain.PaymentStatusChange;
 import com.cartati.acquirer.domain.Refund;
 import com.cartati.acquirer.repository.RefundRepository;
 import com.cartati.acquirer.switching.SwitchRefundResponse;
@@ -17,6 +18,7 @@ import com.cartati.acquirer.dto.PaymentResponse;
 import com.cartati.acquirer.exception.PaymentNotFoundException;
 import com.cartati.acquirer.mapper.PaymentMapper;
 import com.cartati.acquirer.repository.PaymentRepository;
+import com.cartati.acquirer.repository.PaymentStatusChangeRepository;
 import com.cartati.commons.transaction.RefusalCode;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -32,12 +34,15 @@ public class PaymentStore {
 
     private final PaymentRepository repository;
     private final RefundRepository refunds;
+    private final PaymentStatusChangeRepository history;
     private final ObjectMapper json;
     private final Clock clock;
 
-    public PaymentStore(PaymentRepository repository, RefundRepository refunds, ObjectMapper json, Clock clock) {
+    public PaymentStore(PaymentRepository repository, RefundRepository refunds, PaymentStatusChangeRepository history,
+                        ObjectMapper json, Clock clock) {
         this.repository = repository;
         this.refunds = refunds;
+        this.history = history;
         this.json = json;
         this.clock = clock;
     }
@@ -57,6 +62,11 @@ public class PaymentStore {
 
     public Payment get(UUID transactionId) {
         return find(transactionId).orElseThrow(PaymentNotFoundException::new);
+    }
+
+    /** Historique des statuts (trigger V6), du plus ancien au plus récent. */
+    public List<PaymentStatusChange> historyOf(UUID transactionId) {
+        return history.findByTransactionIdOrderById(transactionId);
     }
 
     /** Décision du switch ; {@code firstResponse} : c'est la réponse du POST /payments, à mémoriser. */
