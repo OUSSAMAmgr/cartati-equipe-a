@@ -36,7 +36,7 @@ class SwitchHttpClientTest {
 
         SwitchCallException e = catchThrowableOfType(() -> client.authorize(new SwitchAuthorizationRequest(id,
                 "BANK_A", "M-1", "Boutique", "MA", 1250, "MAD", Channel.POS,
-                new CardData("4532100000000015", 12, 2030, "123"), Instant.now())), SwitchCallException.class);
+                new CardData("4532100000000015", 12, 2030, "123"), null, Instant.now())), SwitchCallException.class);
 
         assertThat(e.kind()).isEqualTo(SwitchCallException.Kind.NOT_DELIVERED);
         assertThat(e.isSwitchFailure()).isTrue();
