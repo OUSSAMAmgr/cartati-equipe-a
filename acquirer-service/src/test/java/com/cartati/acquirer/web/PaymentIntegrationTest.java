@@ -317,11 +317,43 @@ class PaymentIntegrationTest extends SwitchStubIntegrationTest {
         postRaw(id, start + "\"amount\":1250,\"channel\":\"POS\"," + card + "}}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
-        postRaw(id, start + "\"amount\":1250,\"channel\":\"WALLET\",\"wallet\":{\"token\":\"1234567890123456\","
-                + "\"cryptogram\":\"0123456789abcdef\",\"atc\":1}}")
+        // WALLET : le contenu du QR est obligatoire et exclusif (pas de carte)
+        postRaw(id, start + "\"amount\":1250,\"channel\":\"WALLET\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        postRaw(id, start + "\"amount\":1250,\"channel\":\"WALLET\"," + card + ",\"cvv\":\"123\"},"
+                + "\"wallet\":{\"token\":\"1234567890123456\",\"cryptogram\":\"0123456789abcdef\",\"atc\":1}}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
         SWITCH.verify(0, postRequestedFor(urlEqualTo("/api/switch/authorizations")));
+    }
+
+    @Test
+    void wallet_payment_forwards_the_qr_content_and_takes_the_masked_pan_from_the_switch() throws Exception {
+        UUID id = UUID.randomUUID();
+        switchAnswers(id, authorized(id));
+        String body = "{\"transactionId\":\"" + id + "\",\"merchantId\":\"" + merchant.getMerchantId()
+                + "\",\"amount\":1250,\"channel\":\"WALLET\",\"wallet\":{\"token\":\"4000123412341234\","
+                + "\"cryptogram\":\"AbCdEfGhIjKlMnOpQrStUv\",\"atc\":7}}";
+
+        String first = postRaw(id, body)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("AUTORISEE"))
+                .andExpect(jsonPath("$.channel").value("WALLET"))
+                .andExpect(jsonPath("$.maskedPan").value("453210******0015"))
+                .andReturn().getResponse().getContentAsString();
+
+        SWITCH.verify(1, postRequestedFor(urlEqualTo("/api/switch/authorizations"))
+                .withRequestBody(matchingJsonPath("$.channel", equalTo("WALLET")))
+                .withRequestBody(matchingJsonPath("$.wallet.token", equalTo("4000123412341234")))
+                .withRequestBody(matchingJsonPath("$.wallet.atc", equalTo("7")))
+                .withRequestBody(com.github.tomakehurst.wiremock.client.WireMock.notMatching(".*\"card\".*")));
+        // Double scan du même QR : même réponse, un seul appel au switch
+        String second = postRaw(id, body).andExpect(status().isCreated())
+                .andExpect(header().string("Idempotent-Replayed", "true"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(second).isEqualTo(first);
+        SWITCH.verify(1, postRequestedFor(urlEqualTo("/api/switch/authorizations")));
     }
 
     @Test
