@@ -153,7 +153,8 @@ public class PaymentService {
     public PaymentResponse get(UUID transactionId) {
         Payment payment = store.get(transactionId);
         merchants.requireAccessible(payment.getMerchantId(), true);
-        return refresh(payment);
+        PaymentResponse current = refresh(payment);
+        return current.withHistory(store.historyOf(transactionId).stream().map(PaymentMapper::toResponse).toList());
     }
 
     /** Statut d'un paiement dont l'accès a déjà été vérifié, relu dans le journal du switch si besoin. */

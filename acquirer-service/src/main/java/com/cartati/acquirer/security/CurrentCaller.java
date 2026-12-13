@@ -23,6 +23,12 @@ public class CurrentCaller {
         return require().hasRole(CartatiRoles.ADMIN);
     }
 
+    /** Back-office de la banque (ADMIN ou AGENT) : consulte les paiements de tous les commerçants. */
+    public boolean isBackOffice() {
+        CartatiPrincipal principal = require();
+        return principal.hasRole(CartatiRoles.ADMIN) || principal.hasRole(CartatiRoles.AGENT);
+    }
+
     /** UUID de l'utilisateur ; null pour un jeton de service. */
     public UUID userIdOrNull() {
         return require().userId().orElse(null);

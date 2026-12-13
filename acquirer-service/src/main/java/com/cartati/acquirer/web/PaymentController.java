@@ -1,5 +1,6 @@
 package com.cartati.acquirer.web;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -13,17 +14,21 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.cartati.acquirer.dto.CaptureRequest;
 import com.cartati.acquirer.dto.OtpSubmission;
+import com.cartati.acquirer.dto.PaymentPageResponse;
 import com.cartati.acquirer.dto.PaymentRequest;
 import com.cartati.acquirer.dto.PaymentResponse;
 import com.cartati.acquirer.dto.RefundRequest;
 import com.cartati.acquirer.dto.RefundResponse;
 import com.cartati.acquirer.service.PaymentOperations;
+import com.cartati.acquirer.service.PaymentSearch;
 import com.cartati.acquirer.service.PaymentService;
 import com.cartati.acquirer.service.RefundService;
+import com.cartati.commons.transaction.TransactionStatus;
 import com.cartati.commons.web.TransactionContext;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -42,11 +47,14 @@ public class PaymentController {
     private final PaymentService paymentService;
     private final PaymentOperations operations;
     private final RefundService refunds;
+    private final PaymentSearch search;
 
-    public PaymentController(PaymentService paymentService, PaymentOperations operations, RefundService refunds) {
+    public PaymentController(PaymentService paymentService, PaymentOperations operations, RefundService refunds,
+                             PaymentSearch search) {
         this.paymentService = paymentService;
         this.operations = operations;
         this.refunds = refunds;
+        this.search = search;
     }
 
     @PostMapping
@@ -65,9 +73,23 @@ public class PaymentController {
         }
     }
 
+    @GetMapping
+    @PreAuthorize("hasAnyRole('MERCHANT', 'ADMIN', 'AGENT')")
+    @Operation(summary = "Paiements du commerçant (espace commerçant), filtrables, du plus récent au plus ancien")
+    public PaymentPageResponse list(@RequestParam(required = false) String merchantId,
+                                    @RequestParam(required = false) TransactionStatus status,
+                                    @RequestParam(required = false) Instant from,
+                                    @RequestParam(required = false) Instant to,
+                                    @RequestParam(required = false) Long minAmount,
+                                    @RequestParam(required = false) Long maxAmount,
+                                    @RequestParam(defaultValue = "0") int page,
+                                    @RequestParam(defaultValue = "20") int size) {
+        return search.search(new PaymentSearch.Criteria(merchantId, status, from, to, minAmount, maxAmount), page, size);
+    }
+
     @GetMapping("/{transactionId}")
-    @PreAuthorize("hasAnyRole('MERCHANT', 'ADMIN')")
-    @Operation(summary = "Statut d'un paiement (écran « en attente ») ; jamais AUTORISEE par défaut")
+    @PreAuthorize("hasAnyRole('MERCHANT', 'ADMIN', 'AGENT')")
+    @Operation(summary = "Statut d'un paiement et historique de ses statuts ; jamais AUTORISEE par défaut")
     public ResponseEntity<PaymentResponse> get(@PathVariable UUID transactionId) {
         try (TransactionContext.Scope ignored = TransactionContext.open(transactionId)) {
             return TransactionIds.respond(200, paymentService.get(transactionId), false, transactionId);

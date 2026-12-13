@@ -243,4 +243,19 @@ class AcquirerContractTest extends SwitchStubIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(openApi().isValid(ACQUIRER));
     }
+
+    @Test
+    void payment_list_and_history_follow_the_contract() throws Exception {
+        UUID tx = UUID.randomUUID();
+        switchAnswers(tx, authorized(tx));
+        pay(PaymentFixtures.request(tx, merchant.getMerchantId(), 1250)).andExpect(status().isCreated());
+
+        mvc.perform(get("/api/acquirer/payments").param("status", "AUTORISEE").param("minAmount", "100")
+                        .param("size", "5").with(TestJwt.merchant(merchantUser)))
+                .andExpect(status().isOk())
+                .andExpect(openApi().isValid(ACQUIRER));
+        mvc.perform(get("/api/acquirer/payments/{id}", tx).with(TestJwt.merchant(merchantUser)))
+                .andExpect(status().isOk())
+                .andExpect(openApi().isValid(ACQUIRER));
+    }
 }

@@ -1,8 +1,10 @@
 package com.cartati.acquirer.mapper;
 
 import com.cartati.acquirer.domain.Payment;
+import com.cartati.acquirer.domain.PaymentStatusChange;
 import com.cartati.acquirer.domain.PendingReason;
 import com.cartati.acquirer.dto.PaymentResponse;
+import com.cartati.acquirer.dto.StatusChangeResponse;
 import com.cartati.commons.transaction.TransactionStatus;
 
 public final class PaymentMapper {
@@ -16,7 +18,12 @@ public final class PaymentMapper {
                 p.getStatus() == TransactionStatus.EN_ATTENTE && p.getPendingReason() == null
                         ? PendingReason.ISSUER_TIMEOUT : p.getPendingReason(),
                 p.getAuthorizationCode(), p.getMaskedPan(), p.getOtpExpiresAt(), p.getOtpAttemptsLeft(),
-                p.getCapturedAmount(), p.getRefundedAmount(), p.getCreatedAt(), p.getUpdatedAt());
+                p.getCapturedAmount(), p.getRefundedAmount(), p.getCreatedAt(), p.getUpdatedAt(), null);
+    }
+
+    public static StatusChangeResponse toResponse(PaymentStatusChange change) {
+        return new StatusChangeResponse(change.getStatus(), change.getRefusalCode(), change.getPendingReason(),
+                change.getChangedAt());
     }
 
     /**
