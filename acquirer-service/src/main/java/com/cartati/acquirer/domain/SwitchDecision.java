@@ -13,6 +13,7 @@ import com.cartati.commons.transaction.TransactionStatus;
  * @param refusalCode       présent si et seulement si REFUSEE
  * @param pendingReason     si EN_ATTENTE : OTP_REQUIRED ou ISSUER_TIMEOUT (le switch n'a pas eu de réponse de l'émetteur)
  * @param authorizationCode présent si AUTORISEE
+ * @param maskedPan         PAN masqué connu du switch (paiement WALLET : A n'a que le token, CFL-82)
  */
 public record SwitchDecision(
         TransactionStatus status,
@@ -21,8 +22,14 @@ public record SwitchDecision(
         String authorizationCode,
         String issuerId,
         Instant otpExpiresAt,
-        Integer otpAttemptsLeft
+        Integer otpAttemptsLeft,
+        String maskedPan
 ) {
+
+    public SwitchDecision(TransactionStatus status, RefusalCode refusalCode, PendingReason pendingReason,
+                          String authorizationCode, String issuerId, Instant otpExpiresAt, Integer otpAttemptsLeft) {
+        this(status, refusalCode, pendingReason, authorizationCode, issuerId, otpExpiresAt, otpAttemptsLeft, null);
+    }
 
     public SwitchDecision {
         Objects.requireNonNull(status, "status");

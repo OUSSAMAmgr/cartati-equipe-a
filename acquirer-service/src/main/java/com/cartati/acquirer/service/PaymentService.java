@@ -90,7 +90,8 @@ public class PaymentService {
         Payment payment = opened.payment();
         SwitchAuthorizationRequest forward = new SwitchAuthorizationRequest(payment.getTransactionId(),
                 properties.acquirerId(), merchant.getMerchantId(), merchant.getName(), merchant.getCountry(),
-                payment.getAmount(), payment.getCurrency(), payment.getChannel(), request.card(), clock.instant());
+                payment.getAmount(), payment.getCurrency(), payment.getChannel(), request.card(), request.wallet(),
+                clock.instant());
         long start = System.nanoTime();
         SwitchOutcome outcome = gateway.authorize(forward);
         long latencyMs = elapsedMs(start);

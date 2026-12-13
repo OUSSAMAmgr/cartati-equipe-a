@@ -35,10 +35,11 @@ public record PaymentRequest(
         return currency == null ? DEFAULT_CURRENCY : currency;
     }
 
+    /** Contrat : en WALLET (QR du portefeuille), le contenu du QR et rien d'autre (jamais de carte). */
     @JsonIgnore
-    @AssertTrue(message = "le paiement WALLET n'est pas encore disponible (token-service, lot L15)")
-    public boolean isChannelSupported() {
-        return channel != Channel.WALLET;
+    @AssertTrue(message = "le contenu du QR (wallet) est obligatoire en WALLET, et seul (pas de carte)")
+    public boolean isWalletPresentWhenRequired() {
+        return channel != Channel.WALLET || (wallet != null && card == null);
     }
 
     /** Contrat : exactement un de card (ECOMMERCE, POS) ou wallet (WALLET). */
