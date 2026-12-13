@@ -13,6 +13,7 @@ public record MerchantResponse(
         String name,
         String country,
         String categoryCode,
+        String publishableKey,
         Instant createdAt
 ) {
 }

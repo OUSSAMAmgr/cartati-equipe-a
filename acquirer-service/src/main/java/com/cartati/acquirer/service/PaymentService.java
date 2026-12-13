@@ -72,7 +72,14 @@ public class PaymentService {
     }
 
     public Result create(PaymentRequest request) {
-        Merchant merchant = merchants.requireAccessible(request.merchantId(), false);
+        return authorize(request, merchants.requireAccessible(request.merchantId(), false));
+    }
+
+    /**
+     * Paiement pour un commerçant déjà établi par l'appelant : JWT MERCHANT ({@link #create}) ou session de
+     * paiement de la boutique ({@code CheckoutService}, commerçant et montant figés par la session).
+     */
+    public Result authorize(PaymentRequest request, Merchant merchant) {
         if (request.card() != null && !Luhn.isValid(request.card().pan())) {
             throw new InvalidCardException();
         }
@@ -108,6 +115,12 @@ public class PaymentService {
     public PaymentResponse submitOtp(UUID transactionId, String otp) {
         Payment payment = store.get(transactionId);
         merchants.requireAccessible(payment.getMerchantId(), false);
+        return submitOtp(payment, otp);
+    }
+
+    /** OTP d'un paiement dont l'accès a déjà été vérifié (commerçant ou jeton de session). */
+    public PaymentResponse submitOtp(Payment payment, String otp) {
+        UUID transactionId = payment.getTransactionId();
         if (payment.getStatus() != TransactionStatus.EN_ATTENTE) {
             return PaymentMapper.toResponse(payment);
         }
@@ -140,6 +153,12 @@ public class PaymentService {
     public PaymentResponse get(UUID transactionId) {
         Payment payment = store.get(transactionId);
         merchants.requireAccessible(payment.getMerchantId(), true);
+        return refresh(payment);
+    }
+
+    /** Statut d'un paiement dont l'accès a déjà été vérifié, relu dans le journal du switch si besoin. */
+    public PaymentResponse refresh(Payment payment) {
+        UUID transactionId = payment.getTransactionId();
         if (!payment.isAwaitingSwitchDecision()) {
             return PaymentMapper.toResponse(payment);
         }
