@@ -31,8 +31,11 @@ COPY --from=build /layers/application/ ./
 # Jamais root dans le conteneur.
 USER cartati
 EXPOSE 8082
-# Le tas suit la limite mémoire du conteneur ; en cas d'OutOfMemoryError le processus s'arrête et Docker le relance.
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
+# Mémoire (CFL-50) : le tas suit la limite du conteneur, mais à 55 % (et non 75 %), métaspace plafonné ; à 75 %,
+# tas + hors-tas dépassaient 512 Mo sous charge et le noyau tuait la JVM (SIGKILL, sans OutOfMemoryError).
+# Pas de plafond du cache de code : réduit, il déclenche des GC complets répétés (« CodeCache GC Threshold »).
+# En cas d'OutOfMemoryError, le processus s'arrête et Docker le relance.
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=55 -XX:MaxMetaspaceSize=160m -XX:+ExitOnOutOfMemoryError"
 # Sonde de disponibilité Actuator : utilisée par depends_on (service_healthy) et par autoheal.
 HEALTHCHECK --interval=10s --timeout=3s --start-period=90s --retries=5 \
   CMD wget -qO- http://localhost:8082/actuator/health/readiness > /dev/null || exit 1
