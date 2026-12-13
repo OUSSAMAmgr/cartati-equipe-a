@@ -2,6 +2,7 @@ package com.cartati.acquirer.domain;
 
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -40,6 +41,10 @@ public class Merchant {
     @Column(name = "category_code", length = 4)
     private String categoryCode;
 
+    /** Clé publiable {@code pk_...} : ouvre des sessions de paiement de la boutique, rien d'autre. */
+    @Column(name = "publishable_key", nullable = false, updatable = false, length = 40)
+    private String publishableKey;
+
     @Column(name = "created_by", updatable = false)
     private UUID createdBy;
 
@@ -65,6 +70,7 @@ public class Merchant {
         merchant.name = requireText(name, "name");
         merchant.country = requireText(country, "country");
         merchant.categoryCode = categoryCode;
+        merchant.publishableKey = newPublishableKey();
         merchant.createdBy = createdBy;
         merchant.createdAt = Objects.requireNonNull(now, "now");
         merchant.updatedAt = now;
@@ -84,6 +90,12 @@ public class Merchant {
         return id.toString();
     }
 
+    static String newPublishableKey() {
+        byte[] bytes = new byte[16];
+        RANDOM.nextBytes(bytes);
+        return "pk_" + HexFormat.of().formatHex(bytes);
+    }
+
     private static String requireText(String value, String field) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(field + " obligatoire");
@@ -96,6 +108,7 @@ public class Merchant {
     public String getName() { return name; }
     public String getCountry() { return country; }
     public String getCategoryCode() { return categoryCode; }
+    public String getPublishableKey() { return publishableKey; }
     public UUID getCreatedBy() { return createdBy; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

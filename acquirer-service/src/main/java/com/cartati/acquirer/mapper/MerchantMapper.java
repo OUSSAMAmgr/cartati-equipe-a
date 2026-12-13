@@ -10,6 +10,6 @@ public final class MerchantMapper {
 
     public static MerchantResponse toResponse(Merchant merchant) {
         return new MerchantResponse(merchant.getMerchantId(), merchant.getUserId(), merchant.getName(),
-                merchant.getCountry(), merchant.getCategoryCode(), merchant.getCreatedAt());
+                merchant.getCountry(), merchant.getCategoryCode(), merchant.getPublishableKey(), merchant.getCreatedAt());
     }
 }

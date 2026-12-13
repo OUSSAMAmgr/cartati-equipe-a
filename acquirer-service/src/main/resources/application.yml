@@ -58,8 +58,11 @@ management:
 # Validation des JWT par cartati-commons : JWKS de user-service (CARTATI_SECURITY_JWT_JWKSETURI),
 # ou clé publique fixe (CARTATI_SECURITY_JWT_PUBLICKEY) pour travailler sans le socle.
 
-
 cartati:
+  security:
+    # Boutique publique (CFL-80) : sessions de paiement sans JWT, authentifiées par la clé publiable du commerçant
+    # puis le jeton de session (CheckoutService). Un JWT présent est quand même validé.
+    public-paths: /api/acquirer/checkout/**
   acquirer:
     # Identifiant de la banque acquéreur transmis au switch (journal, compensation)
     acquirer-id: BANK_A
