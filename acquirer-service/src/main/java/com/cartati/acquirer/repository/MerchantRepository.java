@@ -12,4 +12,6 @@ public interface MerchantRepository extends JpaRepository<Merchant, String> {
     Optional<Merchant> findByUserId(UUID userId);
 
     boolean existsByUserId(UUID userId);
+
+    Optional<Merchant> findByPublishableKey(String publishableKey);
 }

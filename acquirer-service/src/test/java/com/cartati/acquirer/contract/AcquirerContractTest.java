@@ -208,4 +208,39 @@ class AcquirerContractTest extends SwitchStubIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(openApi().isValid(ACQUIRER));
     }
+
+    @Test
+    void checkout_session_lifecycle_follows_the_contract() throws Exception {
+        String created = mvc.perform(post("/api/acquirer/checkout/sessions")
+                        .header("X-Merchant-Key", merchant.getPublishableKey())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"amount\":4990,\"orderReference\":\"CMD-1\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(openApi().isValid(ACQUIRER))
+                .andReturn().getResponse().getContentAsString();
+        var node = json.readTree(created);
+        UUID sessionId = UUID.fromString(node.get("sessionId").asText());
+        UUID tx = UUID.fromString(node.get("transactionId").asText());
+        String token = node.get("checkoutToken").asText();
+        switchAnswers(tx, authorized(tx));
+
+        mvc.perform(post("/api/acquirer/checkout/sessions/{id}/pay", sessionId).header("X-Checkout-Token", token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"card\":{\"pan\":\"" + PaymentFixtures.VALID_PAN
+                                + "\",\"expiryMonth\":12,\"expiryYear\":2030,\"cvv\":\"123\"}}"))
+                .andExpect(status().isCreated())
+                .andExpect(openApi().isValid(ACQUIRER));
+        mvc.perform(get("/api/acquirer/checkout/sessions/{id}", sessionId).header("X-Checkout-Token", token))
+                .andExpect(status().isOk())
+                .andExpect(openApi().isValid(ACQUIRER));
+        mvc.perform(get("/api/acquirer/checkout/sessions/{id}", sessionId).header("X-Checkout-Token", "faux"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(openApi().isValid(ACQUIRER));
+    }
+
+    @Test
+    void merchant_with_publishable_key_follows_the_contract() throws Exception {
+        mvc.perform(get("/api/acquirer/merchants/me").with(TestJwt.merchant(merchantUser)))
+                .andExpect(status().isOk())
+                .andExpect(openApi().isValid(ACQUIRER));
+    }
 }
