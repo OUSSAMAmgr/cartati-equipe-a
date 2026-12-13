@@ -1,6 +1,7 @@
 package com.cartati.acquirer.dto;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import com.cartati.acquirer.domain.Channel;
@@ -31,6 +32,14 @@ public record PaymentResponse(
         long capturedAmount,
         long refundedAmount,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        List<StatusChangeResponse> statusHistory
 ) {
+
+    /** Le même paiement avec son historique des statuts (détail de l'espace commerçant, absent des listes). */
+    public PaymentResponse withHistory(List<StatusChangeResponse> history) {
+        return new PaymentResponse(transactionId, merchantId, orderReference, amount, currency, channel, status,
+                refusalCode, pendingReason, authorizationCode, maskedPan, otpExpiresAt, otpAttemptsLeft,
+                capturedAmount, refundedAmount, createdAt, updatedAt, history);
+    }
 }
