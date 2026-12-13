@@ -18,10 +18,16 @@ final class RequestFingerprint {
     private RequestFingerprint() {
     }
 
+    private static String last4(String token) {
+        return token == null || token.length() < 4 ? "" : token.substring(token.length() - 4);
+    }
+
     static String of(PaymentRequest request, String maskedPan) {
         String canonical = String.join("|",
                 String.valueOf(maskedPan),
                 request.card() == null ? "" : request.card().expiryMonth() + "/" + request.card().expiryYear(),
+                // WALLET : 4 derniers chiffres du token et ATC (un autre QR = une autre demande) ; jamais le cryptogramme
+                request.wallet() == null ? "" : "W" + last4(request.wallet().token()) + ":" + request.wallet().atc(),
                 String.valueOf(request.amount()),
                 request.currencyOrDefault(),
                 request.channel().name(),

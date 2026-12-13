@@ -26,6 +26,6 @@ public record SwitchAuthorizationResponse(
     /** Décision métier ; une réponse incohérente lève IllegalArgumentException (traitée comme ambiguë). */
     public SwitchDecision toDecision() {
         return new SwitchDecision(status, refusalCode, pendingReason, authorizationCode, issuerId, otpExpiresAt,
-                otpAttemptsLeft);
+                otpAttemptsLeft, maskedPan);
     }
 }

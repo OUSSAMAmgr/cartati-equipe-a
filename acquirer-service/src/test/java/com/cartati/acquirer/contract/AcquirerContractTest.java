@@ -258,4 +258,18 @@ class AcquirerContractTest extends SwitchStubIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(openApi().isValid(ACQUIRER));
     }
+
+    @Test
+    void wallet_payment_follows_both_contracts() throws Exception {
+        UUID tx = UUID.randomUUID();
+        switchAnswers(tx, authorized(tx));
+        mvc.perform(post("/api/acquirer/payments").with(TestJwt.merchant(merchantUser))
+                        .header("Idempotency-Key", tx.toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"transactionId\":\"" + tx + "\",\"merchantId\":\"" + merchant.getMerchantId()
+                                + "\",\"amount\":1250,\"channel\":\"WALLET\",\"wallet\":{\"token\":\"4000123412341234\","
+                                + "\"cryptogram\":\"AbCdEfGhIjKlMnOpQrStUv\",\"atc\":3}}"))
+                .andExpect(status().isCreated())
+                .andExpect(openApi().isValid(ACQUIRER));
+    }
 }

@@ -166,6 +166,10 @@ public class Payment {
         if (decision.issuerId() != null) {
             issuerId = decision.issuerId();
         }
+        if (maskedPan == null && decision.maskedPan() != null) {
+            // Paiement WALLET : A n'a reçu que le token, le switch (après détokenisation) donne le PAN masqué
+            maskedPan = decision.maskedPan();
+        }
         touch(latencyMs, now);
     }
 
