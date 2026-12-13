@@ -93,6 +93,11 @@ racine de ce dépôt + contexte nommé `socle` pour compiler `cartati-commons` s
 - Tests : `mvn -q verify` démarre un PostgreSQL **Testcontainers** (Docker requis) partagé par toute la suite
   (`PostgresIntegrationTest`) ; requêtes authentifiées par `jwt()` de spring-security-test.
 - Image : `docker build -f acquirer-service/Dockerfile --build-context socle=../cartati-socle -t cartati/acquirer-service .`
+- Traçage (L16, config dans cartati-commons) : chaque paiement est une trace Jaeger (http://localhost:16686),
+  spans tagués `transactionId`, id propagé au switch en baggage W3C. L'appel au switch part d'un thread virtuel :
+  l'exécuteur est enveloppé par `TracingExecutors.propagating` (`SwitchCallConfig`), sinon la trace serait coupée.
+  Export activé par `MANAGEMENT_OTLP_TRACING_ENDPOINT` (Compose : `http://jaeger:4318/v1/traces` ; hôte :
+  `http://localhost:4318/v1/traces`). Les logs portent `trace=<traceId>`.
 
 ### Commerçants
 - `POST /api/acquirer/merchants` (ADMIN) : `{userId (UUID de user-service), name, country, categoryCode}` →
