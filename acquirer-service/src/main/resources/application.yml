@@ -1,0 +1,98 @@
+server:
+  # Arrêt gracieux : les requêtes en cours se terminent avant l'arrêt du conteneur
+  shutdown: graceful
+  port: 8082
+
+spring:
+  application:
+    name: acquirer-service
+  # Threads virtuels (Java 21) : l'acquéreur attend le switch jusqu'à 10 s par paiement sans épuiser ses threads
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:15433/cartati_acquirer}
+    username: ${DB_USERNAME:cartati}
+    password: ${DB_PASSWORD}
+    # Pool (CFL-50) : les threads virtuels ne limitent plus la concurrence, le pool le fait. 20 connexions par
+    # réplique (2 répliques = 40, sous les 100 de PostgreSQL) ; une requête attend une connexion 3 s au plus
+    # (30 s par défaut) : sous une surcharge, mieux vaut un échec rapide, que le client rejoue (idempotent).
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+      minimum-idle: 5
+      connection-timeout: 3000
+  jpa:
+    # Le schéma est géré par Flyway (db/migration) ; Hibernate vérifie seulement qu'il correspond aux entités.
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  kafka:
+    # Local : socle démarré (localhost:9092) ; Compose : SPRING_KAFKA_BOOTSTRAP_SERVERS=kafka:19092.
+    # acks=all, idempotence, DLT et outbox : cartati-commons (CartatiKafkaAutoConfiguration)
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: ${spring.application.name}
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      # /actuator/health/liveness et /actuator/health/readiness (sondes du HEALTHCHECK Docker)
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+# Validation des JWT par cartati-commons : JWKS de user-service (CARTATI_SECURITY_JWT_JWKSETURI),
+# ou clé publique fixe (CARTATI_SECURITY_JWT_PUBLICKEY) pour travailler sans le socle.
+
+cartati:
+  security:
+    # Boutique publique (CFL-80) : sessions de paiement sans JWT, authentifiées par la clé publiable du commerçant
+    # puis le jeton de session (CheckoutService). Un JWT présent est quand même validé.
+    public-paths: /api/acquirer/checkout/**
+  acquirer:
+    # Identifiant de la banque acquéreur transmis au switch (journal, compensation)
+    acquirer-id: BANK_A
+    # Budget A→B du contrat (x-timeout-ms 10000) : TimeLimiter et timeout de lecture. Front→A = 15 s.
+    switch-timeout: PT10S
+    switch-connect-timeout: PT1S
+    # Interrogation du journal du switch par GET /payments/{id} (paiement EN_ATTENTE après timeout)
+    switch-status-timeout: PT3S
+    # Défaut : Eureka ; local : SWITCH_URL=http://localhost:8083 (vrai service ou stub WireMock)
+    switch-url: ${SWITCH_URL:lb://switch-service}
+
+# Résilience vers le switch (instance « switch »). Le TimeLimiter est construit depuis cartati.acquirer.*.
+# Pas d'indicateur de santé : un switch en panne ne doit pas rendre l'acquéreur « unhealthy » (autoheal).
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        automatic-transition-from-open-to-half-open-enabled: true
+        permitted-number-of-calls-in-half-open-state: 3
+        # Timeouts, 5xx, connexion refusée = échecs ; un refus 4xx du switch n'en est pas un
+        record-failure-predicate: com.cartati.acquirer.switching.SwitchFailurePredicate
+        register-health-indicator: false
+  bulkhead:
+    configs:
+      default:
+        # Au plus 100 appels simultanés vers le switch ; au-delà refus immédiat (BANQUE_INDISPONIBLE)
+        max-concurrent-calls: 100
+        max-wait-duration: 0
