@@ -1,0 +1,16 @@
+{
+  "name": "autorisee-par-defaut",
+  "priority": 10,
+  "request": {
+    "method": "POST",
+    "url": "/api/switch/authorizations"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "X-Transaction-Id": "{{jsonPath request.body '$.transactionId'}}"
+    },
+    "body": "{\n  \"transactionId\": \"{{jsonPath request.body '$.transactionId'}}\",\n  \"status\": \"AUTORISEE\",\n  \"amount\": {{jsonPath request.body '$.amount'}},\n  \"maskedPan\": \"{{substring (jsonPath request.body '$.card.pan') 0 6}}******{{substring (jsonPath request.body '$.card.pan') 12 16}}\",\n  \"respondedAt\": \"{{now}}\",\n  \"authorizationCode\": \"A1B2C3\",\n  \"issuerId\": \"BANK_C\"\n}"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": "statut-transaction",
+  "priority": 10,
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/api/switch/transactions/[0-9a-f-]{36}"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": "{\n  \"transactionId\": \"{{request.pathSegments.[3]}}\",\n  \"status\": \"AUTORISEE\",\n  \"authorizationCode\": \"A1B2C3\",\n  \"acquirerId\": \"BANK_A\",\n  \"issuerId\": \"BANK_C\",\n  \"merchantId\": \"MERCHANT-STUB\",\n  \"channel\": \"ECOMMERCE\",\n  \"amount\": 1250,\n  \"currency\": \"MAD\",\n  \"maskedPan\": \"411111******1111\",\n  \"reversalStatus\": \"NONE\",\n  \"issuerLatencyMs\": 42,\n  \"createdAt\": \"{{now offset='-1 minutes'}}\",\n  \"updatedAt\": \"{{now}}\"\n}"
+  }
+}
