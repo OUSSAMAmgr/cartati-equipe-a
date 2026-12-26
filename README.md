@@ -205,3 +205,4 @@ La stack locale de l'équipe ne contient pas user-service :
 - Structure de chaque service identique à `user-service` du socle :
   `config/ domain/ dto/ exception/ mapper/ repository/ security/ service/ web/`, packages `com.cartati.<service>`.
 - Une fonctionnalité = un ticket Jira `CFL-<n>` = une branche `feature/CFL-<n>-<slug>` = un commit `CFL-<n> ...`.
+__
